@@ -50,7 +50,7 @@ The screenshots show the project's interface with demonstration data.
 | Build and install the router kernel | **[Kernel build, verification and recovery](docs/en/KERNEL.md)** |
 | Reproduce the hardware and understand `config.txt` | **[Components and assembly](docs/en/HARDWARE.md)** |
 | Modify DHCP, DNS, routing and firewall | **[Networking: files and rules explained](docs/en/NETWORK.md)** |
-| Print supports and the cover | **[Four STL meshes and three SCAD sources](hardware/3d)** |
+| Print supports and the cover | **[STL models and OpenSCAD sources](hardware/3d)** |
 
 > [!IMPORTANT]
 > This stack manages the host network through a privileged container and assumes an upstream perimeter modem/firewall. Read the guide before starting and keep local access to the Pi. Do not run two copies on the same host.

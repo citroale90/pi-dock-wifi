@@ -222,7 +222,7 @@ Consultazione tecnica per area. I file runtime sono già pronti; non serve una f
 | `i18n/en` | HTML e CGI inglesi generati dal Dockerfile originale |
 | `hardware/boot/config.reference.txt` | Riferimento boot tecnico, da leggere prima di adattarlo al proprio hardware |
 | `hardware/kernel/config.reference` | `.config` completo del kernel `6.18.60wifi+`, verificato rispetto al modulo installato; configurazione di compilazione distinta dal file di boot |
-| `hardware/3d` | Quattro STL e tre SCAD forniti dal proprietario |
+| `hardware/3d` | Modelli STL e sorgenti OpenSCAD |
 | `config/i18n.sh` | Testi dei log italiani/inglesi e selezione sicura della lingua; nessun processo esterno per riga |
 | `config/recovery/runtime_i18n.py` | Traduzione dei messaggi diagnostici Python; codici di stato invariati |
 | `i18n/logs.json`, `i18n/en.json` | Cataloghi di riferimento delle traduzioni; i file runtime pronti sono già distribuiti |

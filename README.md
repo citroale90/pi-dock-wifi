@@ -50,7 +50,7 @@ Le schermate mostrano l’interfaccia del progetto con dati dimostrativi.
 | Compilare e installare il kernel del router | **[Guida kernel, verifica e ripristino](docs/it/KERNEL.md)** |
 | Replicare l’hardware e capire `config.txt` | **[Componenti e montaggio](docs/it/HARDWARE.md)** |
 | Modificare DHCP, DNS, routing e firewall | **[Rete: file e regole spiegati](docs/it/RETE.md)** |
-| Stampare supporti e copertura | **[Quattro STL e tre sorgenti SCAD](hardware/3d)** |
+| Stampare supporti e copertura | **[Modelli STL e sorgenti OpenSCAD](hardware/3d)** |
 
 > [!IMPORTANT]
 > Lo stack gestisce la rete dell’host: usa un container privilegiato e presuppone un modem/firewall perimetrale a monte. Leggi la guida prima dell’avvio e mantieni accesso locale al Raspberry. Non avviare due copie sullo stesso host.

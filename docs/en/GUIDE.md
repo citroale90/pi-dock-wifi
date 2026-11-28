@@ -216,7 +216,7 @@ Technical reference by area. Runtime files are ready to use; no npm stage is req
 | `services/pihole/etc-pihole`, `services/ttyd/home` | Private runtime persistence, not distributed |
 | `state/uplink`, `logs` | Recovery state/backoff and rotating runtime logs |
 | `i18n/en.json`, `i18n/en` | Translation catalogue and generated English HTML/CGI |
-| `hardware/boot`, `hardware/3d` | Boot reference, four STL meshes and three SCAD sources |
+| `hardware/boot`, `hardware/3d` | Boot reference, STL models and OpenSCAD sources |
 | `hardware/kernel/config.reference` | Complete `6.18.60wifi+` kernel `.config`, checked against the installed module; build settings separate from the boot file |
 | `config/i18n.sh` | Italian/English log text and safe language selection; no external process per line |
 | `config/recovery/runtime_i18n.py` | Python diagnostic translations; state codes are unchanged |

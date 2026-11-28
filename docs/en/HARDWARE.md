@@ -153,13 +153,15 @@ Firmware path: `/boot/firmware/config.txt`.
 
 | File | Purpose |
 |---|---|
+| [SCAD](../../hardware/3d/placca_base_pi.scad) · [STL](../../hardware/3d/placca_base_pi.stl) | Pi 5 base with four PCB mounting holes and four M2.5 standoff holes |
+| [SCAD](../../hardware/3d/placca_antenne_ventola_pi.scad) · [STL](../../hardware/3d/placca_antenne_ventola_pi.stl) | Wi‑Fi plate with eight staggered antenna holes and fan mounts |
+| [SCAD](../../hardware/3d/placca_antenne_5g.scad) · [STL](../../hardware/3d/placca_antenne_5g.stl) | 5G plate with five staggered antenna holes, reconstructed from G-code using nominal dimensions |
 | `placca base ventola pi.stl` | Base without HAT; no SCAD source was supplied |
 | `placca base ventola pi con hat.stl` + `.scad` | Base with HAT mounting space |
 | `placca antenne ventola pi.stl` + `.scad` | Antenna/fan plate |
 | `usb cover.stl` + `.scad` | Recessed USB cover |
 
-
-[hardware/3d](../../hardware/3d) contains four STL meshes and three editable OpenSCAD sources: base plate, HAT variant, antenna/fan plate and USB cover. Original descriptive filenames are retained. Binary lengths and triangle counts were checked; mechanical fit and printing were not revalidated. No SCAD source was supplied for the plain base plate. STL does not encode units: check dimensions in the slicer, FFC clearance and ventilation before printing.
+The three new 156 × 126 × 2 mm plates share the same four standoff positions. The meshes were checked for dimensions and watertightness. Check the dimensions in millimeters in the slicer and allow clearance for the FFC and RF cables.
 
 ## Manufacturer references
 

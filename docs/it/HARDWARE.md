@@ -169,13 +169,15 @@ Percorso del firmware: `/boot/firmware/config.txt`.
 
 | File | Funzione |
 |---|---|
+| [SCAD](../../hardware/3d/placca_base_pi.scad) · [STL](../../hardware/3d/placca_base_pi.stl) | Base Pi 5 con quattro fissaggi PCB e quattro fori per distanziali M2.5 |
+| [SCAD](../../hardware/3d/placca_antenne_ventola_pi.scad) · [STL](../../hardware/3d/placca_antenne_ventola_pi.stl) | Placca Wi‑Fi con otto fori antenna sfalsati e fissaggi per la ventola |
+| [SCAD](../../hardware/3d/placca_antenne_5g.scad) · [STL](../../hardware/3d/placca_antenne_5g.stl) | Placca 5G con cinque fori antenna sfalsati, ricostruita da G-code con quote nominali |
 | `placca base ventola pi.stl` | Base senza HAT; sorgente SCAD non presente nei file forniti |
 | `placca base ventola pi con hat.stl` + `.scad` | Base con spazio per il montaggio HAT |
 | `placca antenne ventola pi.stl` + `.scad` | Supporto antenne e ventola |
 | `usb cover.stl` + `.scad` | Copertura USB con rientranza |
 
-
-[hardware/3d](../../hardware/3d) contiene quattro mesh STL e tre sorgenti SCAD: placca base, variante con HAT, supporto antenne/ventola e copertura USB. I nomi originali descrittivi sono conservati. Le mesh binarie sono state controllate per lunghezza e numero di triangoli; la stampa e l’adattamento meccanico non sono stati ricollaudati durante l’estrazione. Il modello base senza HAT non ha un sorgente SCAD tra i file ricevuti. Controllare le dimensioni nello slicer: STL non codifica l’unità di misura. Non forzare la chiusura sui cavi FFC o RF.
+Le tre nuove piastre da 156 × 126 × 2 mm condividono la posizione dei quattro distanziali. Le mesh sono state verificate per dimensioni e chiusura. Controllare le quote in millimetri nello slicer e lasciare spazio ai cavi FFC e RF.
 
 ## Fonti del produttore
 
