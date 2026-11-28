@@ -3,6 +3,10 @@
 # Traduzione / Translation: Preparazione host autonoma: esclusi backup privati, storage e spegnimento UPS
 SERVICE_FILE_UDEV="/etc/udev/rules.d/70-persistent-net-names.rules"
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+if [[ "${BASH_SOURCE[0]}" == "$0" && "${1:-}" == --setup-podman ]]; then
+    shift
+    exec sudo /bin/bash "$PROJECT_DIR/provision/setup-podman.sh" "$@"
+fi
 NEED_REBOOT=0
 . "$PROJECT_DIR/config/i18n.sh"
 pdw_load_language "$PROJECT_DIR/.env" || return 1 2>/dev/null || exit 1

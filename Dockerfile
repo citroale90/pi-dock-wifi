@@ -14,7 +14,7 @@
 # STAGE 1: Build environment
 # Traduzione / Translation: FASE 1: ambiente di compilazione
 # ==============================================================================
-FROM debian:latest AS builder
+FROM docker.io/library/debian:trixie AS builder
 
 LABEL stage=builder
 
@@ -785,7 +785,7 @@ RUN git clone https://github.com/fastfetch-cli/fastfetch.git /opt/fastfetch && \
 # STAGE 2: Production environment
 # Traduzione / Translation: FASE 2: ambiente di produzione
 # ==============================================================================
-FROM debian:latest
+FROM docker.io/library/debian:trixie
 
 ENV container=docker
 

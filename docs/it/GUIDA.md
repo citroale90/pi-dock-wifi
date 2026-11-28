@@ -103,6 +103,18 @@ bash start_system.sh
 > [!WARNING]
 > Eseguirlo **sul router**, da una sessione di recupero: può interrompere la rete e riavviare il Raspberry se modifica il boot. Non eseguirlo sul Mac o sul NAS. Non configura backup, altri host o spegnimenti UPS.
 
+#### Podman
+
+Su un router con systemd, esegui la preparazione di Podman dalla cartella del progetto.
+
+```sh
+bash start_system.sh --setup-podman "$USER"
+```
+
+Il comando installa i pacchetti mancanti dai repository della distribuzione, abilita il socket e aggiunge l’utente indicato al gruppo `podman`. Questo gruppo controlla il motore rootful. Apri una nuova sessione per usare il socket con `podman --remote --url unix:///run/podman/podman.sock`.
+
+All’avvio, `podman-restart.service` avvia prima `pi-dock-wifi` se il container esiste e attende fino a 45 secondi l’indirizzo LAN di riferimento su `br0`. Se cambi rete, aggiorna anche l’indirizzo in `provision/setup-podman.sh`. Per i comandi Compose qui sotto usa `sudo podman compose`.
+
 ### 6. Costruire e avviare
 
 ```sh
@@ -112,7 +124,7 @@ docker compose up -d
 docker compose ps
 ```
 
-La build riguarda `pi-dock-wifi` e `ttyd`. Pi-hole usa direttamente **`pihole/pihole:2026.10.1`**: Compose scarica l’immagine ufficiale se manca.
+La build riguarda `pi-dock-wifi` e `ttyd`. Pi-hole usa direttamente **`pihole/pihole:2026.11.0`**: Compose scarica l’immagine ufficiale se manca.
 
 | Aprire dalla LAN | Credenziale |
 |---|---|

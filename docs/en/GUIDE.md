@@ -103,6 +103,18 @@ bash start_system.sh
 > [!WARNING]
 > Run this **on the router**, from a recovery session. It may interrupt networking and reboot the Pi when boot settings change. Do not run it on your Mac or NAS. It does not provision backups, other hosts or UPS shutdown.
 
+#### Podman
+
+On a router with systemd, run the Podman setup from the project directory.
+
+```sh
+bash start_system.sh --setup-podman "$USER"
+```
+
+The command installs missing packages from the distribution repositories, enables the socket and adds the named user to the `podman` group. The group controls the rootful engine. Open a new session to use the socket with `podman --remote --url unix:///run/podman/podman.sock`.
+
+At boot, `podman-restart.service` starts `pi-dock-wifi` first if the container exists and waits up to 45 seconds for the reference LAN address on `br0`. If you change the network, also update the address in `provision/setup-podman.sh`. Use `sudo podman compose` for the Compose commands below.
+
 ### 6. Build and start
 
 ```sh
@@ -112,7 +124,7 @@ docker compose up -d
 docker compose ps
 ```
 
-The build covers `pi-dock-wifi` and `ttyd`. Pi-hole uses **`pihole/pihole:2026.10.1`** directly; Compose downloads the official image if missing.
+The build covers `pi-dock-wifi` and `ttyd`. Pi-hole uses **`pihole/pihole:2026.11.0`** directly; Compose downloads the official image if missing.
 
 | Open from the LAN | Credential |
 |---|---|

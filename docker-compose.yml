@@ -66,7 +66,7 @@ services:
     env_file:
     - .env
     container_name: pihole
-    image: pihole/pihole:2026.10.1
+    image: docker.io/pihole/pihole:2026.11.0
     network_mode: host
     environment:
       TZ: Europe/Rome

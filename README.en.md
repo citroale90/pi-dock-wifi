@@ -9,9 +9,9 @@
 
 # Pi-Dock-Wifi
 
-**A Raspberry Pi 5 router with open configuration and direct control of your network.** Two Wi-Fi radios, DHCP/DNS, Pi-hole filtering and an SSH terminal, managed with Docker Compose.
+**A Raspberry Pi 5 router with open configuration and direct control of your network.** Two Wi-Fi radios, DHCP/DNS, Pi-hole filtering and an SSH terminal, managed with Compose on rootful Podman or Docker.
 
-`Raspberry Pi 5` · `Linux ARM64` · `Docker Compose` · `Italiano / English`
+`Raspberry Pi 5` · `Linux ARM64` · `Podman / Docker` · `Italiano / English`
 
 ## Assembled router
 
@@ -33,6 +33,15 @@
 
 Files remain readable and editable: adapt the network, add rules and use Linux tools directly. Original configurations are retained, with personal data replaced by examples and placeholders.
 
+## Administration screens
+
+<p align="center">
+  <a href="docs/assets/admin-dashboard.jpg"><img src="docs/assets/admin-dashboard.jpg" alt="Router dashboard with statistics, clients and Wi-Fi bands" width="65%"></a>
+  <a href="docs/assets/admin-login.jpg"><img src="docs/assets/admin-login.jpg" alt="Pi-Dock-Wifi dashboard sign-in" width="33%"></a>
+</p>
+
+The screenshots show the project's interface with demonstration data.
+
 ## Start here
 
 | Goal | Guide |
@@ -51,7 +60,7 @@ Files remain readable and editable: adapt the network, add rules and use Linux t
 | Service | Responsibility | Configuration |
 |---|---|---|
 | **pi-dock-wifi** | hostapd, `br0`, dnsmasq, firewall and dashboard | Main Dockerfile + `config/` |
-| **pihole** | DNS filtering on `15353`, web UI on `8090` | Official **2026.10.1** image |
+| **pihole** | DNS filtering on `15353`, web UI on `8090` | Official **2026.11.0** image |
 | **ttyd** | SSH terminal through the dashboard | Separate Dockerfile in `services/ttyd` |
 
 ```mermaid
@@ -77,6 +86,8 @@ docker compose config --quiet
 docker compose build
 docker compose up -d
 ```
+
+For Podman, follow the [host setup](docs/en/GUIDE.md#podman) and use `sudo podman compose` for the same commands.
 
 | Example LAN access | Address |
 |---|---|

@@ -13,6 +13,14 @@ fi
 read -r -a configs <<< "$CONFIG_FILES"
 log "[INFO] Avvio hostapd con config: $CONFIG_FILES"
 
+# Remove stale control sockets after an unclean shutdown. / Rimuove i socket rimasti dopo un arresto anomalo.
+if ! pgrep -x hostapd >/dev/null; then
+    for iface in "${AP_INTERFACE1:-}" "${AP_INTERFACE2:-}"; do
+        [[ -n "$iface" && -S "/var/run/hostapd/$iface" ]] || continue
+        rm -f -- "/var/run/hostapd/$iface" || exit 1
+    done
+fi
+
 # Process substitution keeps $! equal to the actual daemon, rather than awk.
 # Traduzione / Translation: La sostituzione di processo mantiene in $! il PID del demone reale, non quello di awk
 /usr/local/bin/hostapd -dd "${configs[@]}" \

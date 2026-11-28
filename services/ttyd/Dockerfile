@@ -2,7 +2,7 @@
 # Dockerfile - ttyd (web terminal)
 # Traduzione / Translation: Dockerfile ttyd, terminale web
 # ==============================================================================
-FROM debian:latest
+FROM docker.io/library/debian:trixie
 ENV TZ=Europe/Rome
 ARG DEBIAN_FRONTEND=noninteractive
 

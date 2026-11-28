@@ -23,6 +23,10 @@ The pages retain the original chart CDN and web-font references. Language select
 
 ## Pi-hole e Brotli / Pi-hole and Brotli
 
-La release usa direttamente `pihole/pihole:2026.10.1`, senza wrapper locale. La [release ufficiale](https://github.com/pi-hole/docker-pi-hole/releases/tag/2026.10.1) aggiorna Alpine a 3.24.3; il controllo delle immagini AMD64 e ARM64 dell’11 novembre 2026 ha rilevato `brotli-libs 1.2.1-r0`. La [release Brotli 1.2.1](https://github.com/google/brotli/releases/tag/v1.2.1) include la correzione CVE-2026-111497.
+L'immagine in uso è [Pi-hole 2026.11.0](https://github.com/pi-hole/docker-pi-hole/releases/tag/2026.11.0).
 
-The release uses `pihole/pihole:2026.10.1` directly, without a local wrapper. Its [official release](https://github.com/pi-hole/docker-pi-hole/releases/tag/2026.10.1) updates Alpine to 3.24.3; AMD64 and ARM64 image checks on 11 November 2026 found `brotli-libs 1.2.1-r0`. [Brotli 1.2.1](https://github.com/google/brotli/releases/tag/v1.2.1) includes the CVE-2026-111497 fix.
+The current image is [Pi-hole 2026.11.0](https://github.com/pi-hole/docker-pi-hole/releases/tag/2026.11.0).
+
+La versione precedente usava direttamente `pihole/pihole:2026.10.1`, senza wrapper locale. La [release ufficiale](https://github.com/pi-hole/docker-pi-hole/releases/tag/2026.10.1) aggiorna Alpine a 3.24.3; il controllo delle immagini AMD64 e ARM64 dell’11 novembre 2026 ha rilevato `brotli-libs 1.2.1-r0`. La [release Brotli 1.2.1](https://github.com/google/brotli/releases/tag/v1.2.1) include la correzione CVE-2026-111497.
+
+The previous version used `pihole/pihole:2026.10.1` directly, without a local wrapper. Its [official release](https://github.com/pi-hole/docker-pi-hole/releases/tag/2026.10.1) updates Alpine to 3.24.3; AMD64 and ARM64 image checks on 11 November 2026 found `brotli-libs 1.2.1-r0`. [Brotli 1.2.1](https://github.com/google/brotli/releases/tag/v1.2.1) includes the CVE-2026-111497 fix.

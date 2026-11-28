@@ -9,9 +9,9 @@
 
 # Pi-Dock-Wifi
 
-**Un router Raspberry Pi 5 con configurazioni aperte e controllo diretto della rete.** Due radio Wi-Fi, DHCP/DNS, filtraggio Pi-hole e terminale SSH, gestiti con Docker Compose.
+**Un router Raspberry Pi 5 con configurazioni aperte e controllo diretto della rete.** Due radio Wi-Fi, DHCP/DNS, filtraggio Pi-hole e terminale SSH, gestiti con Compose su Podman rootful o Docker.
 
-`Raspberry Pi 5` · `Linux ARM64` · `Docker Compose` · `Italiano / English`
+`Raspberry Pi 5` · `Linux ARM64` · `Podman / Docker` · `Italiano / English`
 
 ## Il router realizzato
 
@@ -33,6 +33,15 @@
 
 I file restano leggibili e modificabili: puoi adattare la rete, aggiungere regole e usare direttamente gli strumenti Linux. Le configurazioni originali sono conservate, con dati personali sostituiti da esempi e segnaposto.
 
+## Schermate di amministrazione
+
+<p align="center">
+  <a href="docs/assets/admin-dashboard.jpg"><img src="docs/assets/admin-dashboard.jpg" alt="Dashboard di amministrazione con statistiche, client e bande Wi-Fi" width="65%"></a>
+  <a href="docs/assets/admin-login.jpg"><img src="docs/assets/admin-login.jpg" alt="Pagina di accesso alla dashboard Pi-Dock-Wifi" width="33%"></a>
+</p>
+
+Le schermate mostrano l’interfaccia del progetto con dati dimostrativi.
+
 ## Da dove iniziare
 
 | Obiettivo | Guida |
@@ -51,7 +60,7 @@ I file restano leggibili e modificabili: puoi adattare la rete, aggiungere regol
 | Servizio | Compito | Configurazione |
 |---|---|---|
 | **pi-dock-wifi** | hostapd, bridge `br0`, dnsmasq, firewall e dashboard | Dockerfile principale + `config/` |
-| **pihole** | Filtraggio DNS su `15353`, pannello su `8090` | Immagine ufficiale **2026.10.1** |
+| **pihole** | Filtraggio DNS su `15353`, pannello su `8090` | Immagine ufficiale **2026.11.0** |
 | **ttyd** | Terminale SSH attraverso la dashboard | Dockerfile separato in `services/ttyd` |
 
 ```mermaid
@@ -77,6 +86,8 @@ docker compose config --quiet
 docker compose build
 docker compose up -d
 ```
+
+Per Podman, esegui la [preparazione dell’host](docs/it/GUIDA.md#podman) e usa `sudo podman compose` per gli stessi comandi.
 
 | Accesso dalla LAN di esempio | Indirizzo |
 |---|---|
