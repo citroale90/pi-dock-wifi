@@ -52,7 +52,7 @@ python3 -c 'import uuid; print(uuid.uuid4())'
 Shared WPS requires both radios to use the same UUID, SSID and passphrase. Select `APP_LANGUAGE=it` or `en`.
 
 > [!NOTE]
-> `.env` uses Compose syntax, not shell-script syntax. Single-quote literal passwords containing `$`. Resolved `docker compose config` output can expose secrets; use `--quiet` for validation.
+> `.env` uses Compose syntax, not shell-script syntax. Single-quote literal passwords containing `$`. Resolved `compose config` output can expose secrets. To validate, use `docker compose config --quiet` or `sudo podman compose config >/dev/null`.
 
 ### 2. Define LAN and uplink
 
@@ -113,9 +113,11 @@ bash start_system.sh --setup-podman "$USER"
 
 The command installs missing packages from the distribution repositories, enables the socket and adds the named user to the `podman` group. The group controls the rootful engine. Open a new session to use the socket with `podman --remote --url unix:///run/podman/podman.sock`.
 
-At boot, `podman-restart.service` starts `pi-dock-wifi` first if the container exists and waits up to 45 seconds for the reference LAN address on `br0`. If you change the network, also update the address in `provision/setup-podman.sh`. Use `sudo podman compose` for the Compose commands below.
+At boot, `podman-restart.service` starts `pi-dock-wifi` first if the container exists and waits up to 45 seconds for the reference LAN address on `br0`. If you change the network, also update the address in `provision/setup-podman.sh`.
 
 ### 6. Build and start
+
+**Docker**
 
 ```sh
 docker compose config --quiet
@@ -123,6 +125,17 @@ docker compose build
 docker compose up -d
 docker compose ps
 ```
+
+**Podman**
+
+```sh
+sudo podman compose config >/dev/null
+sudo env BUILDAH_FORMAT=docker podman compose build
+sudo podman compose up -d
+sudo podman compose ps
+```
+
+`BUILDAH_FORMAT=docker` tells Podman to use an image format that preserves the Dockerfile health check. Compose declares the same check so it applies to the container even when the local image uses OCI format. Pi-hole uses this check when starting through Compose.
 
 The build covers `pi-dock-wifi` and `ttyd`. Pi-hole uses **`pihole/pihole:2026.11.0`** directly; Compose downloads the official image if missing.
 
@@ -242,6 +255,14 @@ docker compose pull pihole
 # Custom images: rebuild with the project patches.
 docker compose build --pull pi-dock-wifi ttyd
 docker compose up -d
+```
+
+**Podman**
+
+```sh
+sudo podman compose pull pihole
+sudo env BUILDAH_FORMAT=docker podman compose build --pull pi-dock-wifi ttyd
+sudo podman compose up -d
 ```
 
 To change the Pi-hole version, update its Compose tag first and read the release notes. Pull alone does not rebuild custom code. Original build methods include moving upstream references; bit-for-bit reproducibility is not claimed.

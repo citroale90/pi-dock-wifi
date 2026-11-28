@@ -32,6 +32,12 @@ services:
     - NGINX_LOG_ROTATE_SECONDS=60
     network_mode: host
     privileged: true
+    healthcheck:
+      test: ["CMD", "/bin/healthcheck.sh"]
+      interval: 30s
+      timeout: 60s
+      start_period: 120s
+      retries: 3
     volumes:
     - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket:ro
     - ./state/uplink:/var/lib/pi-dock-wifi/uplink

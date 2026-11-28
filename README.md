@@ -87,7 +87,13 @@ docker compose build
 docker compose up -d
 ```
 
-Per Podman, esegui la [preparazione dell’host](docs/it/GUIDA.md#podman) e usa `sudo podman compose` per gli stessi comandi.
+Per Podman, esegui la [preparazione dell’host](docs/it/GUIDA.md#podman) e avvia con questi comandi.
+
+```sh
+sudo podman compose config >/dev/null
+sudo env BUILDAH_FORMAT=docker podman compose build
+sudo podman compose up -d
+```
 
 | Accesso dalla LAN di esempio | Indirizzo |
 |---|---|
