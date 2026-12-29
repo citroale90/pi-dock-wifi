@@ -8,8 +8,16 @@ fs.mkdirSync(output, {recursive:true});
 assert.deepEqual(fs.readdirSync(output), []);
 const write = (name, body) => fs.writeFileSync(path.join(output, name), body);
 const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; base-uri \'none\'; form-action \'none\'; img-src \'self\' data:; style-src \'self\' \'unsafe-inline\'; script-src \'self\' \'unsafe-inline\'; frame-src \'self\'">';
-for (const name of ['language.css','wifi-watch.css','insights.css','router-live.css','wifi-watch.js','insights.js','router-live.js'])
+for (const name of ['language.css','wifi-watch.css','insights.css','router-live.css','insights.js','router-live.js'])
   write(name, read('config/wifi/'+name));
+// Text selection can pause polling while editing a client. Always render
+// the result of an explicit command, keeping automatic refresh paused.
+const watch = read('config/wifi/wifi-watch.js')
+  .replace('setTimeout(load,1250)', 'setTimeout(()=>load(true),1250)')
+  .replace('async function load()', 'async function load(manual=false)')
+  .replace('||window.rP)', '||(window.rP && !manual))');
+assert(watch.includes('load(true)') && watch.includes('load(manual=false)') && watch.includes('!manual)'));
+write('wifi-watch.js',watch);
 write('color-license.txt',read('pages/node_modules/@kurkle/color/LICENSE.md'));
 write('language.js',read('pages/language.js'));
 write('simulate.js',read('pages/simulate.js'));

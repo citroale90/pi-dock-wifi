@@ -74,6 +74,16 @@ async function main() {
         await cards.last().locator('.RECOVERING').waitFor();
         await cards.last().locator('.COOLDOWN').waitFor({timeout:15000});
         assert.equal(await cards.first().locator('.HEALTHY').count(),1);
+        await page.locator('#wifiWatch .ww-bar button').click();
+        await page.selectOption('#wifiWatch dialog select','observe');
+        // Reproduce the polling pause caused by selecting text in a field.
+        await page.evaluate(()=>{window.rP=true;clearTimeout(window.pT)});
+        await page.click('#wifiWatch dialog button.ww-primary');
+        const mode=lang==='en'?'Monitor only':'Solo monitoraggio';
+        await page.locator('#wifiWatch .ww-bar span').filter({hasText:mode}).waitFor();
+        assert.equal(await cards.first().locator('button').last().isDisabled(),true);
+        assert.equal(await cards.first().locator('button').first().isEnabled(),true);
+        await page.evaluate(()=>{window.rP=false});
         for(const width of [1280,777,390,320]){
           await page.setViewportSize({width,height:844});
           assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' overflow '+width);
