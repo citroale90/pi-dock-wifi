@@ -47,7 +47,7 @@ Screenshots use simulated data. Custom names stay in the dashboard. Reservations
 
 <p align="center"><em>The first photo shows the updated antenna layout. Open any photo to view it at full resolution.</em></p>
 
-**3D printing** · [Raspberry Pi 5 base](hardware/3d/placca_base_pi.stl) · [Eight-antenna Wi-Fi plate](hardware/3d/placca_antenne_ventola_pi.stl) · [Dimensions and OpenSCAD sources](docs/en/HARDWARE.md#3d-models)
+**3D printing** · [Raspberry Pi 5 base](hardware/3d/placca_base_pi.stl) · [Eight-antenna Wi-Fi plate](hardware/3d/placca_antenne_ventola_pi.stl) · [USB cover](hardware/3d/usb%20cover.stl) · [Dimensions and OpenSCAD sources](docs/en/HARDWARE.md#3d-models)
 
 ## What you control
 

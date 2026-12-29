@@ -47,7 +47,7 @@ Le schermate usano dati simulati. I nomi personalizzati restano nella dashboard.
 
 <p align="center"><em>La prima foto mostra la disposizione aggiornata delle antenne. Apri una foto per vederla a piena risoluzione.</em></p>
 
-**Stampa 3D** · [Base Raspberry Pi 5](hardware/3d/placca_base_pi.stl) · [Piastra Wi-Fi a otto antenne](hardware/3d/placca_antenne_ventola_pi.stl) · [Quote e sorgenti OpenSCAD](docs/it/HARDWARE.md#modelli-3d)
+**Stampa 3D** · [Base Raspberry Pi 5](hardware/3d/placca_base_pi.stl) · [Piastra Wi-Fi a otto antenne](hardware/3d/placca_antenne_ventola_pi.stl) · [Copertura USB](hardware/3d/usb%20cover.stl) · [Quote e sorgenti OpenSCAD](docs/it/HARDWARE.md#modelli-3d)
 
 ## Cosa puoi controllare
 

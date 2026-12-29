@@ -151,7 +151,7 @@ Firmware path: `/boot/firmware/config.txt`.
 
 ## 3D models
 
-For the router in the photos, print **one Raspberry Pi 5 base and one eight-antenna Wi‑Fi plate**. Both measure 156 × 126 × 2 mm. Look for `placca_base_pi` and `placca_antenne_ventola_pi` in the models folder.
+For the router in the photos, print the **Raspberry Pi 5 base** and the **eight-antenna Wi‑Fi plate**. Both measure 156 × 126 × 2 mm. The USB cover is optional.
 
 ![STL cross-sections. The Pi 5 base is on the left and the top plate with eight RP-SMA holes and a fan opening is on the right.](../assets/router-plates.svg)
 
@@ -161,21 +161,13 @@ Green rings mark the M2.5 standoffs and orange rings mark the RP-SMA connectors.
 |---|---|---|
 | Raspberry Pi 5 base | [SCAD](../../hardware/3d/placca_base_pi.scad) · [STL](../../hardware/3d/placca_base_pi.stl) | Four Ø3.2 mm board holes on a 58 × 49 mm pattern. Ø3 mm corner holes |
 | Wi‑Fi plate | [SCAD](../../hardware/3d/placca_antenne_ventola_pi.scad) · [STL](../../hardware/3d/placca_antenne_ventola_pi.stl) | Eight staggered Ø6.6 mm holes. Ø38 mm fan opening with Ø3.3 mm holes on a 32 × 32 mm pattern. Ø2.8 mm corner holes |
+| USB cover | [SCAD](../../hardware/3d/usb%20cover.scad) · [STL](../../hardware/3d/usb%20cover.stl) | STL measures 37 × 18.5 × 8 mm. Recess depth 7 mm |
 
-**If you already printed the top plate**, you can reuse it. All four corner holes line up with the revised base. The previous base used a 60 × 50 mm mounting pattern for the board. The Pi mounting holes now use 58 × 49 mm spacing. Use the corner holes to join the plates.
+**Assembling the plates.** You can reuse a previously printed Wi‑Fi plate. Join the two plates with the four corner standoffs. Mount the Raspberry Pi on the base using the 58 × 49 mm hole pattern.
 
 **Before printing**, import the STL files in millimetres at 100% scale and place the flat faces on the bed. The top plate retains the original 10 mm Z offset. Check screw and connector clearance. The polygonal openings on the top plate fit circles of about 6.33 mm for the RP-SMA connectors and 2.86 mm for the fan screws before print tolerances. Leave room for nuts, RF cables and the flat flex cable.
 
-### Compact models and accessories
-
-These parts differ in size from the 156 × 126 mm pair. Check the mounting pattern before using them on an earlier build.
-
-| Part | Files |
-|---|---|
-| 65 × 55 mm base without HAT | [STL](../../hardware/3d/placca%20base%20ventola%20pi.stl) |
-| 65 × 55 mm base for a HAT | [SCAD](../../hardware/3d/placca%20base%20ventola%20pi%20con%20hat.scad) · [STL](../../hardware/3d/placca%20base%20ventola%20pi%20con%20hat.stl) |
-| 120 × 100 mm antenna and fan plate | [SCAD](../../hardware/3d/placca%20antenne%20ventola%20pi.scad) · [STL](../../hardware/3d/placca%20antenne%20ventola%20pi.stl) |
-| Recessed USB cover | [SCAD](../../hardware/3d/usb%20cover.scad) · [STL](../../hardware/3d/usb%20cover.stl) |
+**USB cover.** Check the available space before printing. The STL is 37 mm long. The OpenSCAD source defaults to 38 mm. To match the STL, set `outer_x = 37;` before exporting.
 
 ## Manufacturer references
 
