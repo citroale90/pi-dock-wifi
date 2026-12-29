@@ -1,5 +1,19 @@
 # Pi-Dock-Wifi
 
+## 1.4.0 · 2026-12-29
+
+### Italiano
+
+- [Selettore IT / EN](docs/it/DASHBOARD.md#lingua) nella dashboard e nella pagina di accesso. Ogni browser può scegliere la propria lingua o tornare a `APP_LANGUAGE`. I log mantengono la lingua del server.
+- Il cambio conserva il tema e chiede conferma se è stato aperto il terminale. Corretti i giorni della settimana nell’orologio inglese.
+- [Aggiornamento selettivo](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) da 1.0, 1.1 e 1.3. Ricostruire l’immagine una volta. I successivi cambi di lingua nel browser lasciano il Wi-Fi attivo.
+
+### English
+
+- [IT / EN selector](docs/en/DASHBOARD.md#language) on the dashboard and sign-in page. Each browser can select its own language or follow `APP_LANGUAGE`. Logs retain the server language.
+- Switching preserves the theme and asks for confirmation if the terminal has been opened. Fixed weekday names in the English clock.
+- [Selective upgrade](docs/en/WATCHDOG.md#update-verification-and-rollback) from 1.0, 1.1 and 1.3. Rebuild the image once. Subsequent language changes in the browser keep Wi-Fi online.
+
 ## 1.3.0 · 2026-12-29
 
 ### Italiano

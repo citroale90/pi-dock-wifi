@@ -16,7 +16,7 @@ IMAGE = """
 COPY config/wifi/ /opt/pi-dock-wifi/wifi/
 RUN cd /opt/pi-dock-wifi/wifi && \\
     install -m 755 wifi.sh /var/www/status/cgi-bin/wifi.sh && \\
-    install -m 644 wifi-watch.js wifi-watch.css router-live.js router-live.css insights.js insights.css /var/www/status/ && python3 -EB install.py
+    install -m 644 language.js language.css wifi-watch.js wifi-watch.css router-live.js router-live.css insights.js insights.css /var/www/status/ && python3 -EB install.py
 """
 CHANGE = """        if [[ -d /run/pi-dock-wifi/wifi ]]; then touch /run/pi-dock-wifi/wifi/changed; fi"""
 START = """    if [[ -r /opt/pi-dock-wifi/wifi/supervise.sh ]]; then
@@ -36,6 +36,62 @@ def edit(text, old, new):
     if text.count(old) != 1:
         raise ValueError("Missing or ambiguous source anchor: " + old[:60])
     return text.replace(old, new)
+
+
+def with_languages(root, files):
+    """Reuse the public nginx and HTML snippets without replacing custom pages."""
+    if not (root / "i18n/en").is_dir():
+        return files
+    template = (ROOT / "Dockerfile").read_text()
+    docker = files["Dockerfile"]
+
+    def block(start, stop):
+        index = template.index(start)
+        return template[index : template.index(stop, index)]
+
+    def page(text, lang, count):
+        anchor = '<html lang="' + lang + '">\n<head>'
+        if text.count(anchor) != count:
+            raise ValueError("Check localized page headers before upgrading")
+        assets = '\n  <link rel="stylesheet" href="/language.css">\n  <script defer src="/language.js"></script>'
+        if lang == "en":
+            text = text.replace(
+                "['Dom','Lun','Mar','Mer','Gio','Ven','Sab']",
+                "['Sun','Mon','Tue','Wed','Thu','Fri','Sat']",
+            )
+        text = text.replace(anchor, anchor + assets)
+        # Keep the dashboard charset declaration inside the first 1024 bytes.
+        charset = '  <meta charset="UTF-8">\n'
+        start = text.index(anchor)
+        end = text.index("</head>", start)
+        head = text[start:end]
+        if charset in head:
+            head = head.replace(charset, "", 1).replace(
+                anchor, anchor + "\n" + charset.rstrip(), 1
+            )
+        return text[:start] + head + text[end:]
+
+    listen = "    server {\n        listen 8888;"
+    docker = edit(docker, listen, block("    # UI language.", listen) + listen)
+    docker = edit(
+        docker,
+        "        location = /login.html { auth_request off; try_files $uri =404; }\n",
+        block("        location = /login.html", "        location = /auth/login"),
+    )
+    docker = edit(
+        docker,
+        "SCRIPT_FILENAME /var/www/status$fastcgi_script_name;",
+        "SCRIPT_FILENAME $pdw_cgi$fastcgi_script_name;",
+    )
+    assets = "COPY i18n/en/ /opt/pi-dock-wifi-web/languages/en/\n"
+    docker = edit(docker, assets, block(assets, "\nCOPY config/i18n.sh"))
+    files["Dockerfile"] = page(docker, "it", 2)
+    files["i18n/en/index.html"] = page(files["i18n/en/index.html"], "en", 1)
+    login = root / "i18n/en/login.html"
+    if login.is_symlink() or not login.resolve().is_relative_to(root.resolve()):
+        raise ValueError("Check login page source")
+    files["i18n/en/login.html"] = page(login.read_text(), "en", 1)
+    return files
 
 
 def overlay(root):
@@ -141,7 +197,7 @@ def overlay(root):
         )
         .replace("radio, aggiornata ogni due secondi", "radio, aggiornata ogni secondo")
     )
-    if "insights.js" in docker or "auth_request /_dashboard_auth;" not in docker:
+    if "auth_request /_dashboard_auth;" not in docker:
         raise ValueError("Already integrated or authentication missing")
     for anchor in (
         "python3",
@@ -155,6 +211,11 @@ def overlay(root):
             raise ValueError("Check local dependencies before merging: " + anchor)
     if docker.count("/tmp/hostapd_ctl.lock") < 2:
         raise ValueError("Missing shared Wi-Fi lock")
+    if (
+        "$cookie_pdw_language" in docker
+        or "language.js language.css wifi-watch.js" in docker
+    ):
+        raise ValueError("Language selector already installed")
     if "wifi-watch.js" in docker:
         if (
             MOUNT not in get("docker-compose.yml")
@@ -164,6 +225,20 @@ def overlay(root):
             raise ValueError("Incomplete 1.1 installation")
         target = docker.index("# Wi-Fi data plane observer.")
         tail = docker[target:]
+        if "insights.js" in docker:
+            expected = IMAGE.lstrip().replace("language.js language.css ", "")
+            if tail != expected:
+                raise ValueError("Custom image steps, manual merge required")
+            result["Dockerfile"] = docker[:target] + IMAGE.lstrip()
+            if (root / "i18n/en").exists():
+                result["i18n/en/index.html"] = get("i18n/en/index.html")
+            compose = get("docker-compose.yml")
+            newer = compose.replace(
+                "image: pi-dock-wifi:1.3.0\n", "image: pi-dock-wifi:1.4.0\n"
+            )
+            if newer != compose:
+                result["docker-compose.yml"] = newer
+            return with_languages(root, result)
         if not tail.strip().endswith("/var/www/status/") or len(tail.splitlines()) != 5:
             raise ValueError("Custom image steps, manual merge required")
         result["Dockerfile"] = html(docker[:target].rstrip()) + "\n" + IMAGE
@@ -171,11 +246,11 @@ def overlay(root):
             result["i18n/en/index.html"] = html(get("i18n/en/index.html"))
         compose = get("docker-compose.yml")
         updated = compose.replace(
-            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.3.0\n"
+            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.4.0\n"
         )
         if updated != compose:
             result["docker-compose.yml"] = updated
-        return result
+        return with_languages(root, result)
     edited = edit(wps(acl(html(docker))), r"|hosts|wps)\.sh$", r"|hosts|wps|wifi)\.sh$")
     result["Dockerfile"] = edited.rstrip() + "\n" + IMAGE
     if (root / "i18n/en").exists():
@@ -224,9 +299,9 @@ def overlay(root):
     mount = "    - ./state/uplink:/var/lib/pi-dock-wifi/uplink"
     compose = edit(compose, mount, mount + "\n" + MOUNT)
     result["docker-compose.yml"] = compose.replace(
-        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.3.0\n"
+        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.4.0\n"
     )
-    return result
+    return with_languages(root, result)
 
 
 def build(root, dest):

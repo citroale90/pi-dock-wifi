@@ -1,8 +1,17 @@
 [← README](../../README.md) · [Installazione](GUIDA.md) · [Watchdog](WATCHDOG.md) · [English](../en/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.3.0
+# Dashboard · Pi-Dock-Wifi 1.4.0
 
 Le schermate usano due radio e sette dispositivi simulati. Il dominio, gli indirizzi della rete di esempio, gli alias e le misure sono fittizi. Apri le immagini per leggere i dettagli.
+
+## Lingua
+
+Accanto al tema trovi la sigla della lingua attiva. Apri **IT / EN** con il mouse, il tocco o la tastiera. La preferenza vale anche per la pagina di accesso e i messaggi web localizzati.
+
+- **Italiano** ed **English** salvano la scelta in `pdw_language`, un cookie del sito valido un anno. Contiene solo `it` o `en` e resta separato dalla sessione di accesso.
+- **Predefinita del server** cancella la preferenza e segue `APP_LANGUAGE`. Anche un nuovo browser o un valore non valido usano la lingua del server.
+- Il cambio ricarica la pagina. Salva prima eventuali modifiche ai moduli. Se hai aperto il terminale, puoi annullare il cambio per mantenere la sessione. Il tema, l’ordine delle categorie e la configurazione del router restano invariati.
+- Gli altri browser conservano la propria scelta. Il Wi-Fi resta attivo e i log continuano a usare la lingua impostata sul server.
 
 ## Risorse e qualità della rete
 

@@ -9,7 +9,7 @@
 
 # Pi-Dock-Wifi
 
-**[What’s new in 1.3.0](CHANGELOG.md)** · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback)
+**[What’s new in 1.4.0](CHANGELOG.md)** · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback)
 
 **A Raspberry Pi 5 router with open configuration and direct control of your network.** Two Wi-Fi radios, DHCP/DNS, Pi-hole filtering and an SSH terminal, managed with Compose on rootful Podman or Docker.
 
@@ -118,13 +118,9 @@ APP_LANGUAGE=en
 # Per l’italiano / For Italian: APP_LANGUAGE=it
 ```
 
-Language selection covers the dashboard, sign-in, CGI messages and project logs, **including startup, healthcheck and Ethernet recovery**. Comments are bilingual. Recreate containers after changing it:
+On the dashboard or sign-in page, open **IT / EN** next to the theme switch and select **Italiano**, **English** or **Server default**. The choice applies to your browser. Changing language reloads only the page. [How it works](docs/en/DASHBOARD.md#language).
 
-```sh
-docker compose up -d --force-recreate
-```
-
-Translations are bundled: **Node.js, npm and `package.json` are not required**. Native third-party output keeps its own format and existing log history is not rewritten.
+`APP_LANGUAGE` sets the default language and the language of startup, health check and Ethernet recovery logs. To change the server setting, edit `.env` and recreate the affected services during a maintenance window. Translations are bundled. No Node.js or npm is needed.
 
 ## Reference hardware
 

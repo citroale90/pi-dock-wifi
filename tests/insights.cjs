@@ -22,7 +22,7 @@ const cases=process.env.WIFI_LAB_HTML?[['router',fs.readFileSync(process.env.WIF
   const u=new URL(r.request().url()),a=u.pathname;
   if(u.hostname!=='test.invalid')return r.abort();
   if(a==='/')return r.fulfill({contentType:'text/html; charset=utf-8',body:html});
-  if(/^\/(wifi-watch|router-live|insights)\.(js|css)$/.test(a))return r.fulfill({path:path.resolve('config/wifi/'+a.slice(1))});
+  if(/^\/(wifi-watch|router-live|insights|language)\.(js|css)$/.test(a))return r.fulfill({path:path.resolve('config/wifi/'+a.slice(1))});
   if(a==='/cgi-bin/stats.sh'){
    const rows=[{mac,hostname,ip,rssi:-51,hostname_source:'reservation',ip_source:'reservation',rx_live:9.6,tx_live:52.1}];
    return r.fulfill({json:{uptime:'2h',cpu:12,temp:50,ram:25,wifi:{study:{rx:20,tx:32,info:{client_count:1,ssid:'Lab'},temp:53,hostapd:{channel:36,width:80}}},clients:{study:rows}}});

@@ -11,7 +11,7 @@ process.chdir(path.join(__dirname,'..'));
   const u=new URL(r.request().url()),a=u.pathname;
   if(u.hostname!=='test.invalid')return r.abort();
   if(a==='/')return r.fulfill({contentType:'text/html',body:process.env.WIFI_LAB_HTML?fs.readFileSync(process.env.WIFI_LAB_HTML,'utf8'):fs.readFileSync('Dockerfile','utf8').split("tee /var/www/status/index.html > /dev/null <<'END_SCRIPT'\n")[1].split('\nEND_SCRIPT')[0]});
-  if(/^\/(wifi-watch|router-live|insights)\.(js|css)$/.test(a))return r.fulfill({path:path.resolve('config/wifi/'+a.slice(1))});
+  if(/^\/(wifi-watch|router-live|insights|language)\.(js|css)$/.test(a))return r.fulfill({path:path.resolve('config/wifi/'+a.slice(1))});
   if(a==='/cgi-bin/stats.sh'){
    count++;if(mode===3)return r.fulfill({status:503,body:'test'});
    const rows=[{mac:'02:aa:00:00:00:01',hostname:'Archivio',ip:'192.0.2.23',rssi:-54},{mac:'02:aa:00:00:00:02',hostname:'Computer',ip:'192.0.2.9',rssi:-69}];
@@ -28,8 +28,13 @@ process.chdir(path.join(__dirname,'..'));
  await rows.first().waitFor();
  await p.locator('.pdw-tools button').click();
  assert.equal(await o.locator('li').count(),9);
- await o.locator('li').nth(2).locator('button').first().click();
- await o.locator('li').nth(1).locator('button').first().click();
+ const stations=o.locator('li[data-key="stations"]');
+ for(const position of [2,1]){
+  const up=stations.locator('button').first();
+  if(position===2) await up.press('Enter');
+  else await up.click();
+  await o.locator('li[data-key="stations"]:nth-child('+position+')').waitFor();
+ }
  assert.equal(await o.locator('li').first().getAttribute('data-key'),'stations');
  await p.locator('.pdw-actions .primary').click();
  await p.reload();await rows.first().waitFor();

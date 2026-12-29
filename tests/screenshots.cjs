@@ -90,7 +90,7 @@ async function capture(browser,lang) {
     if (u.origin!==origin || req.method()!=='GET') return route.abort();
     if (p==='/') return route.fulfill(html(it?embedded('index.html'):read('i18n/en/index.html')));
     if (p==='/login.html') return route.fulfill(html(it?embedded('login.html','END_DASHBOARD_LOGIN'):read('i18n/en/login.html')));
-    if (/^\/(wifi-watch|router-live|insights)\.(js|css)$/.test(p))
+    if (/^\/(wifi-watch|router-live|insights|language)\.(js|css)$/.test(p))
       return route.fulfill({path:path.join(root,'config/wifi',p.slice(1))});
     if (p==='/cgi-bin/fastfetch.sh') return route.fulfill(html(hardware(it)));
     if (p==='/cgi-bin/stats.sh') return route.fulfill({json:stats});

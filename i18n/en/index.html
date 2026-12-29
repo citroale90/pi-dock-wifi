@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="/language.css">
+  <script defer src="/language.js"></script>
 <script>
 const originalFetch = window.fetch.bind(window);
 let dashboardRedirecting = false;
@@ -29,7 +32,6 @@ async function logoutDashboard() {
 }
 </script>
 
-  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pi-Dock-Wifi Router Status</title>
   <script>
@@ -398,7 +400,7 @@ function autoT(){var h=new Date().getHours();return h>=20||h<7?'dark':'light'}
 function applyT(){document.documentElement.setAttribute('data-theme',MT||autoT())}
 applyT();
 TT.onclick=function(){var cur=document.documentElement.getAttribute('data-theme');MT=cur==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',MT)};
-function uClock(){var n=new Date(),d=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];document.getElementById('headerClock').textContent=d[n.getDay()]+' '+String(n.getDate()).padStart(2,'0')+'/'+String(n.getMonth()+1).padStart(2,'0')+' '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0')}
+function uClock(){var n=new Date(),d=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];document.getElementById('headerClock').textContent=d[n.getDay()]+' '+String(n.getDate()).padStart(2,'0')+'/'+String(n.getMonth()+1).padStart(2,'0')+' '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0')}
 uClock();setInterval(uClock,1000);setInterval(function(){if(!MT)applyT()},60000);
 
 // ===== FASTFETCH AUTO-HEIGHT ===== | IT/EN: ALTEZZA AUTOMATICA FASTFETCH

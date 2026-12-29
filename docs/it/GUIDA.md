@@ -157,7 +157,7 @@ Il terminale passa da `/terminal/`; ttyd non viene esposto direttamente. La pagi
 
 | Variabile | Funzione |
 |---|---|
-| `APP_LANGUAGE` | `it`/`en`: interfaccia, login, CGI e log di avvio/runtime |
+| `APP_LANGUAGE` | `it` o `en` per la lingua predefinita del sito e i log dei servizi |
 | `SSID1`, `SSID2` | SSID delle due radio; uguali per WPS comune |
 | `WPA_PASSPHRASE1`, `WPA_PASSPHRASE2` | Password WPA di 8–63 caratteri, senza ritorni a capo |
 | `DASHBOARD_PASSWORD` | Accesso a dashboard e terminale integrato |
@@ -239,6 +239,8 @@ Consultazione tecnica per area. I file runtime sono già pronti; non serve una f
 
 ## Lingua di interfaccia e log
 
+Per cambiare lingua solo nel browser usa [IT / EN](DASHBOARD.md#lingua). Il comando seguente serve esclusivamente a cambiare la lingua predefinita dei servizi in `.env`. La ricreazione interrompe la rete. Pianifica un accesso alternativo.
+
 ```dotenv
 APP_LANGUAGE=en
 ```
@@ -261,7 +263,7 @@ Con rete stabile compaiono circa ogni tre minuti due messaggi indipendenti: `[OK
 
 ## Aggiornamenti e arresto
 
-Per passare dalla 1.0 o 1.1 alla **1.3.0** su un router configurato segui la [procedura selettiva](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata). Conserva una copia privata della configurazione e dell’immagine precedente. L’aggiornamento del solo `pi-dock-wifi` interrompe brevemente il Wi-Fi. Le istruzioni sotto riguardano la manutenzione dell’intero stack.
+Per passare dalla 1.0, 1.1 o 1.3 alla **1.4.0** su un router configurato segui la [procedura selettiva](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata). Conserva una copia privata della configurazione e dell’immagine precedente. L’aggiornamento del solo `pi-dock-wifi` interrompe brevemente il Wi-Fi. Le istruzioni sotto riguardano la manutenzione dell’intero stack.
 
 ```sh
 # Immagine ufficiale Pi-hole: il tag resta quello dichiarato nel Compose.

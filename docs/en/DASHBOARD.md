@@ -1,8 +1,17 @@
 [← README](../../README.en.md) · [Setup](GUIDE.md) · [Watchdog](WATCHDOG.md) · [Italiano](../it/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.3.0
+# Dashboard · Pi-Dock-Wifi 1.4.0
 
 The screenshots use two simulated radios and seven example clients. Network addresses, names and measurements are synthetic. Open the images for a closer look.
+
+## Language
+
+The code beside the theme switch shows the active language. Open **IT / EN** with a mouse, touch or keyboard. Your preference also applies to the sign-in page and localized web messages.
+
+- **Italiano** and **English** save your choice for one year in the `pdw_language` site cookie. It contains only `it` or `en` and is separate from authentication.
+- **Server default** removes your preference and follows `APP_LANGUAGE`. A new browser or an invalid value also uses the server language.
+- Switching languages reloads the page. Save any pending form edits first. If you have opened the terminal, you can cancel the switch to keep the session. Your theme, section order and router configuration stay unchanged.
+- Other browsers retain their own choice. Wi-Fi stays up and logs continue to use the server language.
 
 ## Resources and network quality
 

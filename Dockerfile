@@ -1834,6 +1834,17 @@ http {
     keepalive_timeout 65;
     access_log /var/log/nginx/access.log;
     limit_req_zone $binary_remote_addr zone=dashboard_login:1m rate=5r/m;
+    # UI language. The default tree is populated from APP_LANGUAGE at startup.
+    # Only these constant paths are reachable. Never use a cookie as a path.
+    map $cookie_pdw_language $pdw_web {
+        default /var/www/status;
+        ~^it$   /opt/pi-dock-wifi-web/languages/it;
+        ~^en$   /opt/pi-dock-wifi-web/languages/en;
+    }
+    map $uri $pdw_cgi {
+        default $pdw_web;
+        /cgi-bin/wifi.sh /var/www/status;
+    }
     server {
         listen 8888;
         server_name _;
@@ -1857,7 +1868,13 @@ http {
             fastcgi_param HTTP_X_ORIGINAL_METHOD $request_method;
             fastcgi_param HTTP_X_ORIGINAL_URI $request_uri;
         }
-        location = /login.html { auth_request off; try_files $uri =404; }
+        location = /login.html { auth_request off; root $pdw_web; }
+        location = /language.css { auth_request off; try_files $uri =404; }
+        location = /language.js { auth_request off; try_files $uri =404; }
+        location = /index.html {
+            error_page 401 = @dashboard_login;
+            root $pdw_web;
+        }
         location = /auth/login {
             auth_request off;
             limit_req zone=dashboard_login burst=5 nodelay;
@@ -1884,7 +1901,7 @@ http {
             gzip off;
             include /etc/nginx/fastcgi_params;
             fastcgi_pass unix:/var/run/fcgiwrap.socket;
-            fastcgi_param SCRIPT_FILENAME /var/www/status$fastcgi_script_name;
+            fastcgi_param SCRIPT_FILENAME $pdw_cgi$fastcgi_script_name;
         }
         location /cgi-bin/ { return 404; }
         location /terminal/ws {
@@ -1950,6 +1967,9 @@ RUN tee /var/www/status/index.html > /dev/null <<'END_SCRIPT'
 <!DOCTYPE html>
 <html lang="it">
 <head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="/language.css">
+  <script defer src="/language.js"></script>
 <script>
 const originalFetch = window.fetch.bind(window);
 let dashboardRedirecting = false;
@@ -1978,7 +1998,6 @@ async function logoutDashboard() {
 }
 </script>
 
-  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Status Router Pi-Dock-Wifi</title>
   <script>
@@ -2631,6 +2650,8 @@ RUN tee /var/www/status/login.html > /dev/null <<'END_DASHBOARD_LOGIN'
 <!doctype html>
 <html lang="it">
 <head>
+  <link rel="stylesheet" href="/language.css">
+  <script defer src="/language.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
@@ -2969,6 +2990,9 @@ RUN chmod 644 /opt/pi-dock-wifi/recovery/*.py
 # Traduzione / Translation: Selezione italiano/inglese: le risorse web originali restano la fonte di riferimento
 RUN mkdir -p /opt/pi-dock-wifi-web/languages/it/cgi-bin && cp /var/www/status/*.html /opt/pi-dock-wifi-web/languages/it/ && cp /var/www/status/cgi-bin/*.sh /opt/pi-dock-wifi-web/languages/it/cgi-bin/
 COPY i18n/en/ /opt/pi-dock-wifi-web/languages/en/
+RUN cd /opt/pi-dock-wifi-web/languages && \
+    chmod 755 .. . it en it/cgi-bin en/cgi-bin it/cgi-bin/*.sh en/cgi-bin/*.sh && \
+    chmod 644 it/*.html en/*.html
 
 COPY config/i18n.sh /bin/i18n.sh
 
@@ -2976,4 +3000,4 @@ COPY config/i18n.sh /bin/i18n.sh
 COPY config/wifi/ /opt/pi-dock-wifi/wifi/
 RUN cd /opt/pi-dock-wifi/wifi && \
     install -m 755 wifi.sh /var/www/status/cgi-bin/wifi.sh && \
-    install -m 644 wifi-watch.js wifi-watch.css router-live.js router-live.css insights.js insights.css /var/www/status/ && python3 -EB install.py
+    install -m 644 language.js language.css wifi-watch.js wifi-watch.css router-live.js router-live.css insights.js insights.css /var/www/status/ && python3 -EB install.py

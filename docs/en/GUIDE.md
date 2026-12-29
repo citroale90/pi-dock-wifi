@@ -157,7 +157,7 @@ The terminal is proxied through `/terminal/`; ttyd is not exposed directly. The 
 
 | Variable | Purpose |
 |---|---|
-| `APP_LANGUAGE` | `it`/`en`: dashboard, sign-in, CGI and startup/runtime logs |
+| `APP_LANGUAGE` | `it` or `en` for the default site language and service logs |
 | `SSID1`, `SSID2` | Radio SSIDs; identical for shared WPS |
 | `WPA_PASSPHRASE1`, `WPA_PASSPHRASE2` | WPA passphrases, 8–63 characters without line breaks |
 | `DASHBOARD_PASSWORD` | Dashboard and integrated terminal access |
@@ -234,6 +234,8 @@ Technical reference by area. Runtime files are ready to use; no npm stage is req
 
 ## Dashboard and log language
 
+To switch languages in your browser, use [IT / EN](DASHBOARD.md#language). Use the command below only after changing the default service language in `.env`. Recreating services interrupts network access. Arrange an alternate connection first.
+
 ```dotenv
 APP_LANGUAGE=en
 ```
@@ -256,7 +258,7 @@ Every three minutes or so, a stable router logs two independent messages: `[OK] 
 
 ## Updates and shutdown
 
-To upgrade a configured router from 1.0 or 1.1 to **1.3.0**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
+To upgrade a configured router from 1.0, 1.1 or 1.3 to **1.4.0**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
 
 ```sh
 # Official Pi-hole image: the tag remains the one declared in Compose.

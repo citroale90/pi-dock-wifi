@@ -33,7 +33,7 @@ for(const [lang,html] of [['it',it],['en',read('i18n/en/index.html')]]){
       return r.fulfill({contentType:'application/javascript',body:'window.Chart=class{constructor(el,c){Object.assign(this,c)}update(){}resize(){}}'});
     if(url.hostname!=='test.invalid')return r.abort();
     if(p==='/')return r.fulfill({contentType:'text/html; charset=utf-8',body:source});
-    if(['/wifi-watch.js','/wifi-watch.css','/router-live.js','/router-live.css','/insights.js','/insights.css'].includes(p))
+    if(['/language.js','/language.css','/wifi-watch.js','/wifi-watch.css','/router-live.js','/router-live.css','/insights.js','/insights.css'].includes(p))
       return r.fulfill({path:path.join(root,'config/wifi',p)});
     if(p!=='/cgi-bin/wifi.sh')return r.abort();
     if(r.request().method()==='POST'){

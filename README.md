@@ -9,7 +9,7 @@
 
 # Pi-Dock-Wifi
 
-**[Novità della 1.3.0](CHANGELOG.md)** · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata)
+**[Novità della 1.4.0](CHANGELOG.md)** · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata)
 
 **Un router Raspberry Pi 5 con configurazioni aperte e controllo diretto della rete.** Due radio Wi-Fi, DHCP/DNS, filtraggio Pi-hole e terminale SSH, gestiti con Compose su Podman rootful o Docker.
 
@@ -118,13 +118,9 @@ APP_LANGUAGE=it
 # Per l’inglese / For English: APP_LANGUAGE=en
 ```
 
-La scelta riguarda interfaccia, login, messaggi CGI e log degli script, **compresi avvio, healthcheck e recupero Ethernet**. I commenti sono bilingui. Dopo il cambio ricrea i container:
+Nella dashboard e nella pagina di accesso, apri **IT / EN** accanto al tema e scegli **Italiano**, **English** o **Predefinita del server**. La scelta vale per il tuo browser. Cambiare lingua ricarica soltanto la pagina. [Come funziona](docs/it/DASHBOARD.md#lingua).
 
-```sh
-docker compose up -d --force-recreate
-```
-
-Le traduzioni sono già incluse: **non servono Node.js, npm o file `package.json`**. I messaggi nativi dei programmi di terzi mantengono il proprio formato e lo storico dei log non viene riscritto.
+`APP_LANGUAGE` imposta la lingua predefinita e quella dei log di avvio, dei controlli e del recupero Ethernet. Per cambiare il valore sul server, modifica `.env` e ricrea i servizi interessati in una finestra di manutenzione. Le traduzioni sono incluse. Non servono Node.js o npm.
 
 ## Hardware di riferimento
 

@@ -27,6 +27,53 @@ class Assembly(unittest.TestCase):
         self.assertIn("|wifi)", rule)
         self.assertIn("install -m 755 wifi.sh /var/www/status/cgi-bin/wifi.sh", IMAGE)
 
+    def test_language_routing(self):
+        for html in (
+            IMAGE,
+            (EN / "index.html").read_text(),
+            (EN / "login.html").read_text(),
+        ):
+            count = 2 if html == IMAGE else 1
+            self.assertEqual(html.count('href="/language.css"'), count)
+            self.assertEqual(html.count('defer src="/language.js"'), count)
+        self.assertIn("install -m 644 language.js language.css", IMAGE)
+        for ext in ("js", "css"):
+            self.assertIn(
+                "location = /language."
+                + ext
+                + " { auth_request off; try_files $uri =404; }",
+                IMAGE,
+            )
+        block = IMAGE.split("map $cookie_pdw_language $pdw_web {", 1)[1].split("}", 1)[
+            0
+        ]
+        self.assertEqual(
+            block.split(),
+            [
+                "default",
+                "/var/www/status;",
+                "~^it$",
+                "/opt/pi-dock-wifi-web/languages/it;",
+                "~^en$",
+                "/opt/pi-dock-wifi-web/languages/en;",
+            ],
+        )
+        self.assertIn(
+            'cp /opt/pi-dock-wifi-web/languages/"${APP_LANGUAGE:-it}"/*.html /var/www/status/',
+            IMAGE,
+        )
+        self.assertIn(
+            "location = /login.html { auth_request off; root $pdw_web; }", IMAGE
+        )
+        index = IMAGE.split("location = /index.html {", 1)[1].split("}", 1)[0]
+        self.assertIn("root $pdw_web;", index)
+        self.assertNotIn("auth_request off", index)
+        self.assertIn("location = /cgi-bin/auth.sh { return 404; }", IMAGE)
+        self.assertIn(
+            "fastcgi_param SCRIPT_FILENAME $pdw_cgi$fastcgi_script_name;", IMAGE
+        )
+        self.assertIn("/cgi-bin/wifi.sh /var/www/status;", IMAGE)
+
     def test_shell_syntax(self):
         scripts = [
             (ROOT / f).read_text()
@@ -50,7 +97,7 @@ class Assembly(unittest.TestCase):
 
     def test_lifecycle_and_mount(self):
         compose = (ROOT / "docker-compose.yml").read_text()
-        self.assertIn("pi-dock-wifi:1.3.0", compose)
+        self.assertIn("pi-dock-wifi:1.4.0", compose)
         self.assertEqual(compose.count("./state/wifi:/var/lib/pi-dock-wifi/wifi"), 1)
         self.assertNotRegex(compose, r"/(docker|podman)\.sock")
         entry = (ROOT / "config/entrypoint.sh").read_text()

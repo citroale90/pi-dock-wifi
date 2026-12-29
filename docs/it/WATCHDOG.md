@@ -1,6 +1,6 @@
 [Guida](GUIDA.md) · [English](../en/WATCHDOG.md) · [Dashboard](DASHBOARD.md) · [Changelog](../../CHANGELOG.md)
 
-# Watchdog Wi-Fi 1.3.0
+# Watchdog Wi-Fi 1.4.0
 
 Il pannello **Watchdog Wi-Fi** mostra separatamente servizio radio e connettività locale. Un AP può rispondere `ENABLED` anche quando i client non riescono più a scambiare dati con il gateway. La decisione è locale al container e non dipende da Internet, dal DNS, dal modem o dalla VPN.
 
@@ -8,7 +8,7 @@ Il pannello **Watchdog Wi-Fi** mostra separatamente servizio radio e connettivit
 
 ## Prima configurazione
 
-Per avviare un nuovo impianto in **Solo monitoraggio**, esegui questi comandi nella radice dei sorgenti 1.3.0 prima di avviare Compose. La modalità predefinita senza file è `auto`. Se il file esiste, il comando lascia intatte le impostazioni. Per una migrazione usa la procedura di aggiornamento più avanti.
+Per avviare un nuovo impianto in **Solo monitoraggio**, esegui questi comandi nella radice dei sorgenti 1.4.0 prima di avviare Compose. La modalità predefinita senza file è `auto`. Se il file esiste, il comando lascia intatte le impostazioni. Per una migrazione usa la procedura di aggiornamento più avanti.
 
 ```bash
 sudo install -d -m 700 state/wifi
@@ -36,7 +36,7 @@ Un unico processo supervisionato parte dopo il marcatore di avvio, scopre le rad
 5. Con lock esclusivi per worker persistente, comandi Wi-Fi, healthcheck e coda, ricontrolla inventario, WPS, associazioni e sonde immediatamente prima di agire. Scrive la fotografia e prenota in modo persistente un tentativo. Esegue `hostapd_cli -i INTERFACCIA disable`, attende 3 s dopo `OK`, esegue `enable` anche in caso di timeout, eccezione o richiesta di arresto. Prevede fino a tre tentativi di riabilitazione con verifica di `ENABLED`. Il successo richiede anche il ritorno sulla stessa radio con ARP positivo di almeno il minimo configurato dei MAC coinvolti. La verifica dura circa un minuto al massimo, oltre all'ultima lettura limitata.
 6. Il watchdog nuovo non riavvia servizi globali, non cambia moduli, bridge o regole. Il controllo storico di processo continua a gestire i guasti infrastrutturali indipendenti. Rispetta `DISABLED` con socket reattivo e sospende la propria verifica sulla sola radio in recupero tramite un marcatore legato all'avvio. Un nuovo avvio del worker può completare una riabilitazione interrotta nella stessa istanza. Non replica il `disable` e non dichiara successo dopo un arresto anomalo.
 
-## Nomi, client e grafici nella versione 1.3
+## Nomi, client e grafici nella dashboard
 
 **DHCP e DNS restano sotto il controllo di chi amministra il router.** Il pannello legge le prenotazioni da `config/dhcp/dnsmasq.conf` e dagli altri file già previsti. Per il nome usa prima la prenotazione, poi il nome del lease e infine il record hosts. Per individuare l'IP dà precedenza al lease valido. Una prenotazione da sola non prova la raggiungibilità del dispositivo.
 
@@ -95,15 +95,15 @@ Una risposta in uscita dal kernel non dimostra l'avvenuta ricezione radio. L'hea
 
 ## Aggiornamento di una copia personalizzata
 
-La preparazione è offline e supporta le basi 1.0 e 1.1. Su 1.1 conserva il bind esistente e gli script di avvio. Il file delle prenotazioni viene soltanto letto per verificarne l’impronta. Non sovrascrivere l’installazione con il contenuto completo dello ZIP. Per un nuovo impianto usare direttamente i sorgenti 1.3.0 e la [guida](GUIDA.md). Per una copia personalizzata applicare solo i file generati dallo strumento di aggiornamento. Lo strumento richiede Python 3.9 o superiore e si ferma se mancano i punti di integrazione. Non avvia processi di rete.
+La preparazione è offline e supporta le basi 1.0, 1.1 e 1.3. Su 1.1 e 1.3 conserva il bind esistente e gli script di avvio. Il file delle prenotazioni viene soltanto letto per verificarne l’impronta. Non sovrascrivere l’installazione con il contenuto completo dello ZIP. Per un nuovo impianto usare direttamente i sorgenti 1.4.0 e la [guida](GUIDA.md). Per una copia personalizzata applicare solo i file generati dallo strumento di aggiornamento. Lo strumento richiede Python 3.9 o superiore e si ferma se mancano i punti di integrazione. Non avvia processi di rete.
 
 ### Preparazione senza interruzioni
 
 Estrarre la release **fuori** dalla directory operativa. Eseguire i comandi seguenti su Linux dalla radice del progetto da aggiornare, con i diritti necessari per leggere i file, sostituendo il percorso della release. Usare una directory di staging nuova e controllare ogni esito prima di proseguire.
 
 ```bash
-release=/percorso/Pi-Dock-Wifi-1.3.0
-stage="$PWD/../wifi-130-stage"
+release=/percorso/Pi-Dock-Wifi-1.4.0
+stage="$PWD/../wifi-140-stage"
 umask 077
 python3 -B "$release/tools/prepare_wifi.py" "$PWD" "$stage"
 sha256sum -c "$stage/before.sha256"
@@ -124,7 +124,7 @@ Disporre di console di recupero. Le modifiche agli script montati potrebbero inf
 
 ```bash
 sudo podman inspect -f '{{.ImageName}}' pi-dock-wifi > "$stage/old-tag"
-sudo podman tag "$(sudo podman inspect -f '{{.Image}}' pi-dock-wifi)" localhost/pi-dock-wifi-rollback:before-130
+sudo podman tag "$(sudo podman inspect -f '{{.Image}}' pi-dock-wifi)" localhost/pi-dock-wifi-rollback:before-140
 sha256sum -c "$stage/before.sha256"
 sudo install -d -m 700 state/wifi
 sudo python3 -B - "$stage/overlay/config/wifi" <<'PY'
@@ -164,8 +164,8 @@ Per fermare immediatamente nuovi interventi scegliere `observe` o `off` e attend
 
 ```bash
 sudo sha256sum -c "$stage/after.sha256"
-sudo podman tag localhost/pi-dock-wifi-rollback:before-130 "$(cat "$stage/old-tag")"
-sudo mv config/wifi "$stage/wifi-130-retired"
+sudo podman tag localhost/pi-dock-wifi-rollback:before-140 "$(cat "$stage/old-tag")"
+sudo mv config/wifi "$stage/wifi-140-retired"
 sudo tar -xf "$stage/previous.tar"
 sudo sha256sum -c "$stage/before.sha256"
 sudo podman compose config >/dev/null
@@ -180,5 +180,6 @@ Verificare immagine, stato radio, Wi-Fi, raggiungibilità locale e accesso ammin
 
 - `python3 -B -m unittest discover -s tests -v` con Python 3.11+ e Bash. Il caso di blocco silenzioso usa dati sintetici.
 - `node tests/dashboard.cjs` con Playwright e Chrome installati nell'ambiente di test. Intercetta il traffico del browser, sostituisce API e libreria grafici, esegue entrambe le pagine e i controlli in due temi. Nessuna dipendenza Node nel container.
+- `node tests/language.cjs` verifica accesso, dashboard, preferenze, tema e conferma del terminale con entrambe le lingue predefinite.
 - `node tests/live.cjs` e `node tests/insights.cjs` verificano ordinamento, aggiornamento, nomi, filtri, esportazione e persistenza con dati simulati. Installare jq nel laboratorio per eseguire anche i due test del resolver e del collettore.
 - Solo in una VM Linux usa e getta, offline, con la sola interfaccia di loopback, Python 3.11+, iproute2, procps e privilegi root, eseguire `WIFI_DISPOSABLE_VM=yes python3 -uB tests/linux_lab.py`. Il test crea un bridge e stazioni virtuali, verifica ARP e ND, simula il blocco e sostituisce le chiamate radio. Distruggere la VM dopo la prova. Non eseguirlo sul router.
