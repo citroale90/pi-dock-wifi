@@ -1,0 +1,42 @@
+name: Interactive dashboard
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: preview-pages
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and verify both languages
+        run: |
+          npm ci --prefix pages --ignore-scripts --no-audit --no-fund
+          node pages/build.cjs "$RUNNER_TEMP/preview"
+          npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts --no-audit --no-fund playwright@1.55.1
+          export NODE_PATH="$RUNNER_TEMP/ui/node_modules"
+          node pages/check.cjs "$RUNNER_TEMP/preview"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: ${{ runner.temp }}/preview
+  deploy:
+    needs: preview
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

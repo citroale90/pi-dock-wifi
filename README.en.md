@@ -9,6 +9,8 @@
 
 # Pi-Dock-Wifi
 
+[**Interactive demo**](https://citroale90.github.io/pi-dock-wifi/) · The demo starts in English. Switch to Italian next to the theme control. Data and actions are simulated in your browser. Reload to reset the simulation.
+
 **[What’s new in 1.4.0](CHANGELOG.md)** · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback)
 
 **A Raspberry Pi 5 router with open configuration and direct control of your network.** Two Wi-Fi radios, DHCP/DNS, Pi-hole filtering and an SSH terminal, managed with Compose on rootful Podman or Docker.

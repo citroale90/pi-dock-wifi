@@ -11,3 +11,5 @@ services/ttyd/home
 config/ttyd/router_known_hosts
 config/dhcp/leases
 hardware
+pages
+.github
