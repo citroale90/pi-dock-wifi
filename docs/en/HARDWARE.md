@@ -151,17 +151,31 @@ Firmware path: `/boot/firmware/config.txt`.
 
 ## 3D models
 
-| File | Purpose |
-|---|---|
-| [SCAD](../../hardware/3d/placca_base_pi.scad) · [STL](../../hardware/3d/placca_base_pi.stl) | Pi 5 base with four PCB mounting holes and four M2.5 standoff holes |
-| [SCAD](../../hardware/3d/placca_antenne_ventola_pi.scad) · [STL](../../hardware/3d/placca_antenne_ventola_pi.stl) | Wi‑Fi plate with eight staggered antenna holes and fan mounts |
-| [SCAD](../../hardware/3d/placca_antenne_5g.scad) · [STL](../../hardware/3d/placca_antenne_5g.stl) | 5G plate with five staggered antenna holes, reconstructed from G-code using nominal dimensions |
-| `placca base ventola pi.stl` | Base without HAT; no SCAD source was supplied |
-| `placca base ventola pi con hat.stl` + `.scad` | Base with HAT mounting space |
-| `placca antenne ventola pi.stl` + `.scad` | Antenna/fan plate |
-| `usb cover.stl` + `.scad` | Recessed USB cover |
+For the router in the photos, print **one Raspberry Pi 5 base and one eight-antenna Wi‑Fi plate**. Both measure 156 × 126 × 2 mm. Look for `placca_base_pi` and `placca_antenne_ventola_pi` in the models folder.
 
-The three new 156 × 126 × 2 mm plates share the same four standoff positions. The meshes were checked for dimensions and watertightness. Check the dimensions in millimeters in the slicer and allow clearance for the FFC and RF cables.
+![STL cross-sections. The Pi 5 base is on the left and the top plate with eight RP-SMA holes and a fan opening is on the right.](../assets/router-plates.svg)
+
+Green rings mark the M2.5 standoffs and orange rings mark the RP-SMA connectors. The four standoff centres are 7 mm from the edges, spaced 142 × 112 mm apart.
+
+| Part | Files | Nominal dimensions |
+|---|---|---|
+| Raspberry Pi 5 base | [SCAD](../../hardware/3d/placca_base_pi.scad) · [STL](../../hardware/3d/placca_base_pi.stl) | Four Ø3.2 mm board holes on a 58 × 49 mm pattern. Ø3 mm corner holes |
+| Wi‑Fi plate | [SCAD](../../hardware/3d/placca_antenne_ventola_pi.scad) · [STL](../../hardware/3d/placca_antenne_ventola_pi.stl) | Eight staggered Ø6.6 mm holes. Ø38 mm fan opening with Ø3.3 mm holes on a 32 × 32 mm pattern. Ø2.8 mm corner holes |
+
+**If you already printed the top plate**, you can reuse it. All four corner holes line up with the revised base. The previous base used a 60 × 50 mm mounting pattern for the board. The Pi mounting holes now use 58 × 49 mm spacing. Use the corner holes to join the plates.
+
+**Before printing**, import the STL files in millimetres at 100% scale and place the flat faces on the bed. The top plate retains the original 10 mm Z offset. Check screw and connector clearance. The polygonal openings on the top plate fit circles of about 6.33 mm for the RP-SMA connectors and 2.86 mm for the fan screws before print tolerances. Leave room for nuts, RF cables and the flat flex cable.
+
+### Compact models and accessories
+
+These parts differ in size from the 156 × 126 mm pair. Check the mounting pattern before using them on an earlier build.
+
+| Part | Files |
+|---|---|
+| 65 × 55 mm base without HAT | [STL](../../hardware/3d/placca%20base%20ventola%20pi.stl) |
+| 65 × 55 mm base for a HAT | [SCAD](../../hardware/3d/placca%20base%20ventola%20pi%20con%20hat.scad) · [STL](../../hardware/3d/placca%20base%20ventola%20pi%20con%20hat.stl) |
+| 120 × 100 mm antenna and fan plate | [SCAD](../../hardware/3d/placca%20antenne%20ventola%20pi.scad) · [STL](../../hardware/3d/placca%20antenne%20ventola%20pi.stl) |
+| Recessed USB cover | [SCAD](../../hardware/3d/usb%20cover.scad) · [STL](../../hardware/3d/usb%20cover.stl) |
 
 ## Manufacturer references
 

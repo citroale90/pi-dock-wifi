@@ -47,6 +47,8 @@ Le schermate usano dati simulati. I nomi personalizzati restano nella dashboard.
 
 <p align="center"><em>La prima foto mostra la disposizione aggiornata delle antenne. Apri una foto per vederla a piena risoluzione.</em></p>
 
+**Stampa 3D** · [Base Raspberry Pi 5](hardware/3d/placca_base_pi.stl) · [Piastra Wi-Fi a otto antenne](hardware/3d/placca_antenne_ventola_pi.stl) · [Quote e sorgenti OpenSCAD](docs/it/HARDWARE.md#modelli-3d)
+
 ## Cosa puoi controllare
 
 | Radio e client | Rete e sicurezza | Amministrazione |
@@ -65,7 +67,7 @@ I file restano leggibili e modificabili: puoi adattare la rete, aggiungere regol
 | Compilare e installare il kernel del router | **[Guida kernel, verifica e ripristino](docs/it/KERNEL.md)** |
 | Replicare l’hardware e capire `config.txt` | **[Componenti e montaggio](docs/it/HARDWARE.md)** |
 | Modificare DHCP, DNS, routing e firewall | **[Rete: file e regole spiegati](docs/it/RETE.md)** |
-| Stampare supporti e copertura | **[Modelli STL e sorgenti OpenSCAD](hardware/3d)** |
+| Stampare le piastre e la copertura USB | **[Guida alla stampa](docs/it/HARDWARE.md#modelli-3d)** · [Tutti i modelli](hardware/3d) |
 
 > [!IMPORTANT]
 > Lo stack gestisce la rete dell’host: usa un container privilegiato e presuppone un modem/firewall perimetrale a monte. Leggi la guida prima dell’avvio e mantieni accesso locale al Raspberry. Non avviare due copie sullo stesso host.

@@ -167,17 +167,31 @@ Percorso del firmware: `/boot/firmware/config.txt`.
 
 ## Modelli 3D
 
-| File | Funzione |
-|---|---|
-| [SCAD](../../hardware/3d/placca_base_pi.scad) · [STL](../../hardware/3d/placca_base_pi.stl) | Base Pi 5 con quattro fissaggi PCB e quattro fori per distanziali M2.5 |
-| [SCAD](../../hardware/3d/placca_antenne_ventola_pi.scad) · [STL](../../hardware/3d/placca_antenne_ventola_pi.stl) | Placca Wi‑Fi con otto fori antenna sfalsati e fissaggi per la ventola |
-| [SCAD](../../hardware/3d/placca_antenne_5g.scad) · [STL](../../hardware/3d/placca_antenne_5g.stl) | Placca 5G con cinque fori antenna sfalsati, ricostruita da G-code con quote nominali |
-| `placca base ventola pi.stl` | Base senza HAT; sorgente SCAD non presente nei file forniti |
-| `placca base ventola pi con hat.stl` + `.scad` | Base con spazio per il montaggio HAT |
-| `placca antenne ventola pi.stl` + `.scad` | Supporto antenne e ventola |
-| `usb cover.stl` + `.scad` | Copertura USB con rientranza |
+Per il router in foto stampa **una base Raspberry Pi 5 e una piastra Wi‑Fi a otto antenne**. Entrambe misurano 156 × 126 × 2 mm. Cerca `placca_base_pi` e `placca_antenne_ventola_pi` nella cartella dei modelli.
 
-Le tre nuove piastre da 156 × 126 × 2 mm condividono la posizione dei quattro distanziali. Le mesh sono state verificate per dimensioni e chiusura. Controllare le quote in millimetri nello slicer e lasciare spazio ai cavi FFC e RF.
+![Sezioni degli STL. A sinistra la base del Pi 5, a destra la piastra superiore con otto passaggi RP-SMA e l’apertura della ventola.](../assets/router-plates.svg)
+
+Gli anelli verdi indicano i distanziali M2,5, quelli arancioni i connettori RP-SMA. I quattro distanziali sono a 7 mm dai bordi, con interassi 142 × 112 mm.
+
+| Pezzo | File | Quote nominali |
+|---|---|---|
+| Base Raspberry Pi 5 | [SCAD](../../hardware/3d/placca_base_pi.scad) · [STL](../../hardware/3d/placca_base_pi.stl) | Quattro fori scheda Ø3,2 mm su 58 × 49 mm. Fori angolari Ø3 mm |
+| Piastra Wi‑Fi | [SCAD](../../hardware/3d/placca_antenne_ventola_pi.scad) · [STL](../../hardware/3d/placca_antenne_ventola_pi.stl) | Otto fori sfalsati Ø6,6 mm. Apertura ventola Ø38 mm con fori Ø3,3 mm su 32 × 32 mm. Fori angolari Ø2,8 mm |
+
+**Se hai già stampato la piastra superiore**, puoi riutilizzarla. I quattro fori angolari coincidono con quelli della base aggiornata. La vecchia base usava interassi di 60 × 50 mm per la scheda. Ora i fissaggi del Pi sono a 58 × 49 mm. Per unire le due piastre usa i fori angolari.
+
+**Prima della stampa**, importa gli STL in millimetri al 100% e appoggia le facce piane sul letto. La piastra superiore conserva la quota Z di 10 mm del disegno. Controlla il passaggio delle viti e dei connettori. Nei fori poligonali della piastra superiore il diametro del cerchio inscritto è circa 6,33 mm per gli RP-SMA e 2,86 mm per le viti della ventola, prima delle tolleranze di stampa. Lascia spazio per dadi, cavi RF e cavo piatto FFC.
+
+### Modelli compatti e accessori
+
+Questi modelli hanno ingombri diversi dalla coppia da 156 × 126 mm. Verifica gli interassi se li usi in un montaggio precedente.
+
+| Pezzo | File |
+|---|---|
+| Base da 65 × 55 mm senza HAT | [STL](../../hardware/3d/placca%20base%20ventola%20pi.stl) |
+| Base da 65 × 55 mm per HAT | [SCAD](../../hardware/3d/placca%20base%20ventola%20pi%20con%20hat.scad) · [STL](../../hardware/3d/placca%20base%20ventola%20pi%20con%20hat.stl) |
+| Piastra antenne e ventola da 120 × 100 mm | [SCAD](../../hardware/3d/placca%20antenne%20ventola%20pi.scad) · [STL](../../hardware/3d/placca%20antenne%20ventola%20pi.stl) |
+| Copertura USB con rientranza | [SCAD](../../hardware/3d/usb%20cover.scad) · [STL](../../hardware/3d/usb%20cover.stl) |
 
 ## Fonti del produttore
 

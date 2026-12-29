@@ -47,6 +47,8 @@ Screenshots use simulated data. Custom names stay in the dashboard. Reservations
 
 <p align="center"><em>The first photo shows the updated antenna layout. Open any photo to view it at full resolution.</em></p>
 
+**3D printing** · [Raspberry Pi 5 base](hardware/3d/placca_base_pi.stl) · [Eight-antenna Wi-Fi plate](hardware/3d/placca_antenne_ventola_pi.stl) · [Dimensions and OpenSCAD sources](docs/en/HARDWARE.md#3d-models)
+
 ## What you control
 
 | Radios and clients | Networking and security | Administration |
@@ -65,7 +67,7 @@ Files remain readable and editable: adapt the network, add rules and use Linux t
 | Build and install the router kernel | **[Kernel build, verification and recovery](docs/en/KERNEL.md)** |
 | Reproduce the hardware and understand `config.txt` | **[Components and assembly](docs/en/HARDWARE.md)** |
 | Modify DHCP, DNS, routing and firewall | **[Networking: files and rules explained](docs/en/NETWORK.md)** |
-| Print supports and the cover | **[STL models and OpenSCAD sources](hardware/3d)** |
+| Print the plates and USB cover | **[Printing guide](docs/en/HARDWARE.md#3d-models)** · [All models](hardware/3d) |
 
 > [!IMPORTANT]
 > This stack manages the host network through a privileged container and assumes an upstream perimeter modem/firewall. Read the guide before starting and keep local access to the Pi. Do not run two copies on the same host.
