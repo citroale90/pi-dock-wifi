@@ -118,6 +118,7 @@ case "${REQUEST_METHOD:-GET}" in
         reply '200 OK' "$(jq -nc --argjson interfaces "$result" '{success:true,interfaces:$interfaces}')"
         ;;
     POST)
+        if [[ -d /run/pi-dock-wifi/wifi ]]; then touch /run/pi-dock-wifi/wifi/changed; fi
         [[ "${CONTENT_TYPE:-}" == application/x-www-form-urlencoded* &&
            "${CONTENT_LENGTH:-}" =~ ^[1-9][0-9]{0,2}$ && "$CONTENT_LENGTH" -le 128 ]] ||
             fail '400 Bad Request' 'Invalid request.'

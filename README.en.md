@@ -4,14 +4,32 @@
 
 <p align="center">
   <a href="README.md">Italiano</a> · <strong>English</strong><br>
-  <a href="docs/en/GUIDE.md">Installation</a> · <a href="docs/en/KERNEL.md">Kernel</a> · <a href="docs/en/HARDWARE.md">Hardware</a> · <a href="docs/en/NETWORK.md">DHCP and firewall</a>
+  <a href="docs/en/WATCHDOG.md">Wi-Fi watchdog</a> · <a href="docs/en/GUIDE.md">Installation</a> · <a href="docs/en/KERNEL.md">Kernel</a> · <a href="docs/en/HARDWARE.md">Hardware</a> · <a href="docs/en/NETWORK.md">DHCP and firewall</a>
 </p>
 
 # Pi-Dock-Wifi
 
+**[What’s new in 1.3.0](CHANGELOG.md)** · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback)
+
 **A Raspberry Pi 5 router with open configuration and direct control of your network.** Two Wi-Fi radios, DHCP/DNS, Pi-hole filtering and an SSH terminal, managed with Compose on rootful Podman or Docker.
 
 `Raspberry Pi 5` · `Linux ARM64` · `Podman / Docker` · `Italiano / English`
+
+## Desktop and mobile dashboard
+
+Compare the radios, open a client to see its traffic and use **Arrange sections** to move frequently used panels to the top. The watchdog checks local connectivity even when hostapd reports that the radio is enabled.
+
+<p align="center">
+  <a href="docs/assets/admin-dashboard-en.jpg"><img src="docs/assets/admin-dashboard-en.jpg" alt="Wi-Fi quality and router resources" width="81%"></a>
+  <a href="docs/assets/admin-mobile-en.png"><img src="docs/assets/admin-mobile-en.png" alt="The same overview on a phone" width="16%"></a>
+</p>
+
+<p align="center">
+  <a href="docs/assets/admin-clients-en.png"><img src="docs/assets/admin-clients-en.png" alt="Live signal and traffic for a connected client" width="40%"></a>
+  <a href="docs/assets/admin-watchdog-en.png"><img src="docs/assets/admin-watchdog-en.png" alt="Watchdog status for two radios" width="56%"></a>
+</p>
+
+Screenshots use simulated data. Custom names stay in the dashboard. Reservations, addresses and comments in `dnsmasq.conf` stay intact.
 
 ## Assembled router
 
@@ -32,15 +50,6 @@
 | Push-button WPS and deny lists | NAT, firewall and NetBird | Logs, statistics and Ethernet recovery |
 
 Files remain readable and editable: adapt the network, add rules and use Linux tools directly. Original configurations are retained, with personal data replaced by examples and placeholders.
-
-## Administration screens
-
-<p align="center">
-  <a href="docs/assets/admin-dashboard.jpg"><img src="docs/assets/admin-dashboard.jpg" alt="Router dashboard with statistics, clients and Wi-Fi bands" width="65%"></a>
-  <a href="docs/assets/admin-login.jpg"><img src="docs/assets/admin-login.jpg" alt="Pi-Dock-Wifi dashboard sign-in" width="33%"></a>
-</p>
-
-The screenshots show the project's interface with demonstration data.
 
 ## Start here
 

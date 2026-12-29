@@ -13,11 +13,7 @@
 # Traduzione / Translation: Intervention levels: check whether services are active; attempt repair when needed; restart the
 # IT/EN: container only after repeated consecutive recovery failures.
 #
-# Il traffic monitoring è stato RIMOSSO — causava falsi positivi con client
-# idle (telefono in standby). Il socket check di hostapd è sufficiente per
-# verificare che l'AP funzioni.
-# Traduzione / Translation: Traffic monitoring was removed because idle/standby clients caused false positives. The hostapd
-# IT/EN: control socket is sufficient to check AP operation.
+# Process health only. The Wi-Fi worker verifies client reachability.
 # ==============================================================================
 
 set -o pipefail
@@ -178,6 +174,11 @@ check_hostapd() {
     local failed=0
     for iface in $AP_INTERFACE1 $AP_INTERFACE2; do
         [[ -z "$iface" ]] && continue
+        # Selected radio only. A silent-link event must not escalate to PID 1.
+        local held="/run/pi-dock-wifi/wifi/hold-$iface"
+        if [[ -f "$held" && $(cat "$held") == "\"$(cat /tmp/startup_complete)\"" ]]; then
+            continue
+        fi
 
         if [[ ! -S "/var/run/hostapd/${iface}" ]]; then
             log "[WARN] Socket hostapd mancante per $iface"
@@ -195,6 +196,10 @@ check_hostapd() {
         status=$(timeout 2s hostapd_cli -i "$iface" status 2>/dev/null) || status=
         # DFS è la normale attesa radar/CAC, non un errore del processo.
         # Traduzione / Translation: DFS is normal radar/CAC waiting, not a process failure
+        # Administrative disable / maintenance must not force a global restart.
+        if grep -qx 'state=DISABLED' <<< "$status"; then
+            continue
+        fi
         if ! grep -Eq '^state=(ENABLED|DFS)$' <<< "$status"; then
             log "[WARN] Radio $iface non operativa"
             failed=1

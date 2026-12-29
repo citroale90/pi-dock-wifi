@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""Build a minimal overlay for an existing tree. Does not install anything."""
+
+import argparse
+import hashlib
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PANEL = """    <section id="wifiWatch" aria-live="off"></section>
+    <link rel="stylesheet" href="/wifi-watch.css">\n    <link rel="stylesheet" href="/router-live.css">
+    <script defer src="/wifi-watch.js"></script>
+"""
+IMAGE = """
+# Wi-Fi data plane observer. Use the existing Python runtime and FastCGI session.
+COPY config/wifi/ /opt/pi-dock-wifi/wifi/
+RUN cd /opt/pi-dock-wifi/wifi && \\
+    install -m 755 wifi.sh /var/www/status/cgi-bin/wifi.sh && \\
+    install -m 644 wifi-watch.js wifi-watch.css router-live.js router-live.css insights.js insights.css /var/www/status/ && python3 -EB install.py
+"""
+CHANGE = """        if [[ -d /run/pi-dock-wifi/wifi ]]; then touch /run/pi-dock-wifi/wifi/changed; fi"""
+START = """    if [[ -r /opt/pi-dock-wifi/wifi/supervise.sh ]]; then
+        /bin/bash /opt/pi-dock-wifi/wifi/supervise.sh &
+        WIFI_GUARD_PID=$!
+        RUNTIME_PIDS+=("$WIFI_GUARD_PID")
+    fi"""
+GUARD = """        # Selected radio only. A silent-link event must not escalate to PID 1.
+        local held="/run/pi-dock-wifi/wifi/hold-$iface"
+        if [[ -f "$held" && $(cat "$held") == "\\"$(cat /tmp/startup_complete)\\"" ]]; then
+            continue
+        fi"""
+MOUNT = "    - ./state/wifi:/var/lib/pi-dock-wifi/wifi"
+
+
+def edit(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError("Missing or ambiguous source anchor: " + old[:60])
+    return text.replace(old, new)
+
+
+def overlay(root):
+    result = {}
+
+    def get(name):
+        p = root / name
+        if p.is_symlink() or not p.resolve().is_relative_to(root.resolve()):
+            raise ValueError(name)
+        return p.read_text()
+
+    def html(text):
+        marker = '    <div id="hostapdRestart"></div>'
+        if 'id="wifiWatch"' not in text:
+            text = edit(text, marker, PANEL + marker)
+        if 'href="/router-live.css"' not in text:
+            text = edit(
+                text,
+                'href="/wifi-watch.css">',
+                'href="/wifi-watch.css">\n    <link rel="stylesheet" href="/router-live.css">',
+            )
+        if 'src="/router-live.js"' not in text:
+            text = live(text)
+        text = edit(
+            text,
+            'href="/router-live.css">',
+            'href="/router-live.css">\n    <link rel="stylesheet" href="/insights.css">',
+        )
+        text = edit(
+            text,
+            'src="/router-live.js"></script>',
+            'src="/router-live.js"></script>\n<script src="/insights.js"></script>',
+        )
+        text = edit(text, "cl.push({ip:c.ip", "cl.push({...c,ip:c.ip")
+        return edit(
+            text,
+            "'dblclick',function(e){var td=e.target.closest('td');",
+            "'dblclick',function(e){if(e.target.closest('button,input,select'))return;var td=e.target.closest('td');",
+        )
+
+    def live(text):
+        chart = '<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>'
+        text = edit(
+            text,
+            chart,
+            '<script src="/router-live.js"></script>\n<script async src="https://cdn.jsdelivr.net/npm/chart.js"></script>',
+        )
+        start = text.index("function rCT(clients,wd){")
+        end = text.index("\n", start)
+        text = text[:start] + text[end:]
+        start = text.index("var wC=makeChart(")
+        end = text.index("\n", text.index("var chartList=", start))
+        setup = (
+            text[start:end]
+            .replace("var wC=", "wC=")
+            .replace("var chartList=", "chartList=")
+        )
+        text = (
+            text[:start]
+            + "var wC,sC,tC,chartList=[];\nfunction loadPlots(){if(!window.Chart)return false; if(chartList.length)return true;"
+            + setup
+            + "return true;}"
+            + text[end:]
+        )
+        text = edit(
+            text,
+            "function updateCharts(d){",
+            "function updateCharts(d){\n  if(!loadPlots())return;",
+        )
+        text = edit(
+            text,
+            "new MutationObserver(function(){wC.options=",
+            "new MutationObserver(function(){if(!chartList.length)return;wC.options=",
+        )
+        text = edit(
+            text,
+            "async function refresh(){if(rP)return;try{",
+            "async function refresh(){try{",
+        )
+        text = edit(
+            text,
+            "allC=cl;rCT(cl,d.wifi);if(!hLock)rHP(d.wifi);updateCharts(d)}catch(e){fE++;",
+            "allC=cl;rCT(cl,d.wifi);liveRouter.mark(true);if(!hLock&&!rP)rHP(d.wifi);try{updateCharts(d)}catch(plotError){}}catch(e){liveRouter.mark(false);fE++;",
+        )
+        text = edit(
+            text,
+            "startDashboardPoll(refresh,2000);",
+            "startDashboardPoll(refresh,1000);",
+        )
+        return text
+
+    def acl(text):
+        marker = 'if [[ "${REQUEST_METHOD:-GET}" == POST ]]; then'
+        return edit(text, marker, marker + "\n" + CHANGE)
+
+    def wps(text):
+        return edit(text, "\n    POST)\n", "\n    POST)\n" + CHANGE + "\n")
+
+    docker = (
+        get("Dockerfile")
+        .replace(
+            "snapshot, refreshed every two seconds", "snapshot, refreshed every second"
+        )
+        .replace("radio, aggiornata ogni due secondi", "radio, aggiornata ogni secondo")
+    )
+    if "insights.js" in docker or "auth_request /_dashboard_auth;" not in docker:
+        raise ValueError("Already integrated or authentication missing")
+    for anchor in (
+        "python3",
+        "iproute2",
+        "WPS_GET_STATUS",
+        "function startDashboardPoll",
+        "function dashboardRead",
+        "include /etc/nginx/mime.types;",
+    ):
+        if anchor not in docker:
+            raise ValueError("Check local dependencies before merging: " + anchor)
+    if docker.count("/tmp/hostapd_ctl.lock") < 2:
+        raise ValueError("Missing shared Wi-Fi lock")
+    if "wifi-watch.js" in docker:
+        if (
+            MOUNT not in get("docker-compose.yml")
+            or "wifi/supervise.sh" not in get("config/entrypoint.sh")
+            or "|wifi)" not in docker
+        ):
+            raise ValueError("Incomplete 1.1 installation")
+        target = docker.index("# Wi-Fi data plane observer.")
+        tail = docker[target:]
+        if not tail.strip().endswith("/var/www/status/") or len(tail.splitlines()) != 5:
+            raise ValueError("Custom image steps, manual merge required")
+        result["Dockerfile"] = html(docker[:target].rstrip()) + "\n" + IMAGE
+        if (root / "i18n/en").exists():
+            result["i18n/en/index.html"] = html(get("i18n/en/index.html"))
+        compose = get("docker-compose.yml")
+        updated = compose.replace(
+            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.3.0\n"
+        )
+        if updated != compose:
+            result["docker-compose.yml"] = updated
+        return result
+    edited = edit(wps(acl(html(docker))), r"|hosts|wps)\.sh$", r"|hosts|wps|wifi)\.sh$")
+    result["Dockerfile"] = edited.rstrip() + "\n" + IMAGE
+    if (root / "i18n/en").exists():
+        for name, fn in [
+            ("index.html", html),
+            ("cgi-bin/hostapd_ctl.sh", acl),
+            ("cgi-bin/wps.sh", wps),
+        ]:
+            result["i18n/en/" + name] = fn(get("i18n/en/" + name))
+    start = get("config/entrypoint.sh")
+    ready = '    log "[INFO] === Tutti i servizi avviati ==="'
+    start = edit(start, ready, ready + "\n" + START)
+    kill = (
+        '    for pid in "${RUNTIME_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done'
+    )
+    result["config/entrypoint.sh"] = edit(
+        start,
+        kill,
+        kill
+        + '\n    [[ -z "${WIFI_GUARD_PID:-}" ]] || wait "$WIFI_GUARD_PID" 2>/dev/null || true',
+    )
+    h = get("config/healthcheck.sh")
+    if "flock -n 210" not in h or "/var/lock/healthcheck.lock" not in h:
+        raise ValueError("Missing shared health lock")
+    old = h.index("# Il traffic monitoring")
+    h = (
+        h[:old]
+        + "# Process health only. The Wi-Fi worker verifies client reachability.\n"
+        + h[h.index("# ===", old) :]
+    )
+    marker = '        [[ -z "$iface" ]] && continue'
+    h = edit(h, marker, marker + "\n" + GUARD)
+    marker = "        if ! grep -Eq '^state=(ENABLED|DFS)$' <<< \"$status\"; then"
+    h = edit(
+        h,
+        marker,
+        """        # Administrative disable / maintenance must not force a global restart.
+        if grep -qx 'state=DISABLED' <<< "$status"; then
+            continue
+        fi
+"""
+        + marker,
+    )
+    result["config/healthcheck.sh"] = h
+    compose = get("docker-compose.yml")
+    mount = "    - ./state/uplink:/var/lib/pi-dock-wifi/uplink"
+    compose = edit(compose, mount, mount + "\n" + MOUNT)
+    result["docker-compose.yml"] = compose.replace(
+        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.3.0\n"
+    )
+    return result
+
+
+def build(root, dest):
+    files = overlay(root)
+    if any(
+        "dnsmasq" in name.lower() or name.startswith(("state/", ".env"))
+        for name in files
+    ):
+        raise ValueError("Unexpected configuration target")
+    old = root / "config/wifi"
+    if (
+        old.is_symlink()
+        or not old.resolve().is_relative_to(root)
+        or (old.exists() and "wifi-watch.js" not in (root / "Dockerfile").read_text())
+    ):
+        raise ValueError("Unknown wifi directory")
+    if dest.exists() or root in dest.parents:
+        raise ValueError(
+            "Require an unmodified source and a new destination outside it"
+        )
+    dest.mkdir(mode=0o700, parents=True)
+    checksum = []
+    for name, value in files.items():
+        p = dest / "overlay" / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(value)
+        shutil.copymode(root / name, p)
+        checksum.append(
+            hashlib.sha256((root / name).read_bytes()).hexdigest() + "  " + name
+        )
+    for path in sorted(old.glob("*")):
+        if path.is_symlink():
+            raise ValueError("Unexpected symbolic link")
+        if path.is_file() and (ROOT / "config/wifi" / path.name).is_file():
+            checksum.append(
+                hashlib.sha256(path.read_bytes()).hexdigest()
+                + "  "
+                + str(path.relative_to(root))
+            )
+    dns = root / "config/dhcp/dnsmasq.conf"
+    if dns.exists():
+        (dest / "dnsmasq.sha256").write_text(
+            hashlib.sha256(dns.read_bytes()).hexdigest()
+            + "  config/dhcp/dnsmasq.conf\n"
+        )
+    (dest / "before.sha256").write_text("\n".join(checksum) + "\n")
+    shutil.copytree(
+        ROOT / "config/wifi",
+        dest / "overlay/config/wifi",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"),
+    )
+    after = [
+        hashlib.sha256(p.read_bytes()).hexdigest()
+        + "  "
+        + str(p.relative_to(dest / "overlay"))
+        for p in sorted((dest / "overlay").rglob("*"))
+        if p.is_file()
+    ]
+    (dest / "after.sha256").write_text("\n".join(after) + "\n")
+    print("Prepared only:", ", ".join(files), "and config/wifi/")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("destination", type=Path)
+    args = parser.parse_args()
+    build(args.source.resolve(), args.destination.resolve())

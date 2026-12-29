@@ -4,14 +4,32 @@
 
 <p align="center">
   <strong>Italiano</strong> · <a href="README.en.md">English</a><br>
-  <a href="docs/it/GUIDA.md">Installazione</a> · <a href="docs/it/KERNEL.md">Kernel</a> · <a href="docs/it/HARDWARE.md">Hardware</a> · <a href="docs/it/RETE.md">DHCP e firewall</a>
+  <a href="docs/it/WATCHDOG.md">Watchdog Wi-Fi</a> · <a href="docs/it/GUIDA.md">Installazione</a> · <a href="docs/it/KERNEL.md">Kernel</a> · <a href="docs/it/HARDWARE.md">Hardware</a> · <a href="docs/it/RETE.md">DHCP e firewall</a>
 </p>
 
 # Pi-Dock-Wifi
 
+**[Novità della 1.3.0](CHANGELOG.md)** · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata)
+
 **Un router Raspberry Pi 5 con configurazioni aperte e controllo diretto della rete.** Due radio Wi-Fi, DHCP/DNS, filtraggio Pi-hole e terminale SSH, gestiti con Compose su Podman rootful o Docker.
 
 `Raspberry Pi 5` · `Linux ARM64` · `Podman / Docker` · `Italiano / English`
+
+## Dashboard su desktop e smartphone
+
+Confronta le radio, apri un client per vederne il traffico e usa **Ordina categorie** per portare in alto le sezioni che consulti più spesso. Il watchdog verifica la comunicazione locale anche quando hostapd segnala che la radio è accesa.
+
+<p align="center">
+  <a href="docs/assets/admin-dashboard.jpg"><img src="docs/assets/admin-dashboard.jpg" alt="Qualità Wi-Fi e risorse del router" width="81%"></a>
+  <a href="docs/assets/admin-mobile.png"><img src="docs/assets/admin-mobile.png" alt="Stessa panoramica su smartphone" width="16%"></a>
+</p>
+
+<p align="center">
+  <a href="docs/assets/admin-clients.png"><img src="docs/assets/admin-clients.png" alt="Dettaglio di un client con segnale e traffico in diretta" width="40%"></a>
+  <a href="docs/assets/admin-watchdog.png"><img src="docs/assets/admin-watchdog.png" alt="Stato del watchdog su due radio" width="56%"></a>
+</p>
+
+Le schermate usano dati simulati. I nomi personalizzati restano nella dashboard. Prenotazioni, IP e commenti in `dnsmasq.conf` rimangono invariati.
 
 ## Il router realizzato
 
@@ -32,15 +50,6 @@
 | WPS a pulsante e deny list | NAT, firewall e NetBird | Log, statistiche e recupero Ethernet |
 
 I file restano leggibili e modificabili: puoi adattare la rete, aggiungere regole e usare direttamente gli strumenti Linux. Le configurazioni originali sono conservate, con dati personali sostituiti da esempi e segnaposto.
-
-## Schermate di amministrazione
-
-<p align="center">
-  <a href="docs/assets/admin-dashboard.jpg"><img src="docs/assets/admin-dashboard.jpg" alt="Dashboard di amministrazione con statistiche, client e bande Wi-Fi" width="65%"></a>
-  <a href="docs/assets/admin-login.jpg"><img src="docs/assets/admin-login.jpg" alt="Pagina di accesso alla dashboard Pi-Dock-Wifi" width="33%"></a>
-</p>
-
-Le schermate mostrano l’interfaccia del progetto con dati dimostrativi.
 
 ## Da dove iniziare
 

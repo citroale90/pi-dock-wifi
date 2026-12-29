@@ -463,6 +463,7 @@ handle_stop() {
         log "[INFO] Ricevuto $signal; arresto richiesto, non un errore INIT."
     fi
     for pid in "${RUNTIME_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
+    [[ -z "${WIFI_GUARD_PID:-}" ]] || wait "$WIFI_GUARD_PID" 2>/dev/null || true
     cleanup
     exit "$rc"
 }
@@ -526,6 +527,11 @@ main() {
         return 1
     fi
     log "[INFO] === Tutti i servizi avviati ==="
+    if [[ -r /opt/pi-dock-wifi/wifi/supervise.sh ]]; then
+        /bin/bash /opt/pi-dock-wifi/wifi/supervise.sh &
+        WIFI_GUARD_PID=$!
+        RUNTIME_PIDS+=("$WIFI_GUARD_PID")
+    fi
 
     # Un segnale richiesto termina tramite handle_stop(), senza il falso FATAL 143.
     # Traduzione / Translation: Requested signals exit through handle_stop without a false FATAL 143 message

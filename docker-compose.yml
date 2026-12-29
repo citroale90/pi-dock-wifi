@@ -10,7 +10,7 @@ services:
   # Traduzione / Translation: PI-DOCK-WIFI: NETWORK AND ACCESS POINT
   # ────────────────────────────────────────────────────────────────────
   pi-dock-wifi:
-    image: pi-dock-wifi:1.0.0
+    image: pi-dock-wifi:1.3.0
     pull_policy: never  # Immagine locale: si aggiorna tramite build. | EN: Local image; update it with a build.
     build: .
     container_name: pi-dock-wifi
@@ -41,6 +41,7 @@ services:
     volumes:
     - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket:ro
     - ./state/uplink:/var/lib/pi-dock-wifi/uplink
+    - ./state/wifi:/var/lib/pi-dock-wifi/wifi
     - ./config/recovery/config.json:/opt/pi-dock-wifi/recovery/config.json:ro
     - ./logs:/var/log
     - /etc/resolv.conf:/etc/resolv.conf

@@ -1,0 +1,79 @@
+[Guide](GUIDE.md) · [Italiano](../it/WATCHDOG.md) · [Dashboard](DASHBOARD.md) · [Changelog](../../CHANGELOG.md)
+
+# Wi-Fi watchdog 1.3.0
+
+A responsive hostapd control socket cannot prove that a station can receive replies from the gateway. The dashboard now separates AP state from real local connectivity. The worker shares the existing container and uses its Python runtime, Linux packet sockets, iproute2, iw, ping and hostapd_cli. It needs no new capabilities, container engine API or Internet access.
+
+## First-time setup
+
+For a new installation in **Monitor only** mode, run this from the 1.3.0 source directory before starting Compose. The default without a settings file is `auto`. The command preserves existing settings. For migration follow the upgrade procedure below.
+
+```bash
+sudo install -d -m 700 state/wifi
+sudo python3 -B - <<'PY'
+import json, os, sys
+from pathlib import Path
+sys.path.insert(0, "config/wifi")
+from storage import DEFAULTS
+os.umask(0o077)
+p = Path("state/wifi/settings.json")
+if not p.exists():
+    with p.open("x") as f:
+        json.dump(dict(DEFAULTS, mode="observe"), f)
+PY
+```
+
+## Decision and recovery
+
+- The supervised worker starts after the current boot token. It reads the configured AP interfaces and configuration files, frequency, port master and state, bridge addresses, forwarding, hostapd station flags, iw statistics, dynamic FDB, leases and usable neighbors. Duplicate or ambiguous ownership is rejected. A reservation alone cannot qualify a station. The default lease path can be overridden with `DHCP_LEASES_FILE`.
+- ARP unicast goes through the bridge. IPv6 NS is supported for a known on-link IPv6 neighbor. A short classic socket filter on the wireless port accepts ARP and immediate NS/NA only, truncated in the kernel to 42 or 86 bytes. Separate ingress and egress matching prevents a bridge duplicate or the gateway's own reply from being counted as delivery. No packet files or application data are saved. A second probe follows at 0.65 s. The usual window ends by 1.25 s, extending to 4.5 s for multiple active misses. The budget is 32 peers, 512 frames and two targeted IPv4 pings per AP. Exceeding it inhibits recovery.
+- After baseline, the same two or more stations must have stable MAC, IPv4, local source, bridge and frequency, be associated for at least 60 seconds, recently active within 15 seconds, have advancing RX and TX and show at least two matching gateway ARP request/reply pairs per failed round. Duplicates within 250 ms are ignored. Missing ICMP is never a failure vote. A positive ARP, solicited NA or ping on the same AP vetoes an automatic cycle. Without reliable addressing, enough clients or clear evidence the worker reports only. IPv6 alone cannot authorize recovery.
+- Independent histories reset on insufficient evidence. A likely shared fault, DFS/CAC, maintenance, WPS, incomplete association inventory, interface changes, startup or rate limits inhibit action. Before intervention the worker obtains the control, health and request locks, rechecks associations and probes, captures diagnostics, then durably reserves the attempt. A supervisor restarts a failed worker after 10 seconds. An interrupted cycle can retry enabling within the same container instance without another disable.
+- Only `hostapd_cli -i IFACE disable` and `enable` change radio state. Wait 3 seconds after an acknowledged disable. The enable step runs even on timeout or termination, with up to three attempts. Commands time out after 2 seconds. Verified recovery requires acknowledged operations, `ENABLED`, association and fresh ARP responses from the configured minimum of affected clients within about 60 seconds plus a bounded last check. A manual recovery requires one returning client. The old healthcheck still manages independent infrastructure faults. It respects responsive `DISABLED` radios and a scoped marker during recovery. The worker never resets the whole service, driver, bridge or system.
+
+## Dashboard 1.3
+
+**DNS and fixed IP addresses remain in the existing dnsmasq files.** Select a client name and choose **Edit name** to create a dashboard-only label for that MAC address. The original source is still visible. The resolver prefers the reservation name, then the DHCP name and hosts. A valid lease wins for the IP. An unconfirmed reservation alone is never evidence for recovery. Search matches both names. Clear the label to restore the original. A rotated private MAC is a separate identity.
+
+- **Arrange sections** supports drag, arrows and visibility checkboxes. Collapse with the title button. Layout, indicators, sorting and range are saved per browser.
+- **Clients** refreshes about once a second in a visible tab. Concurrent readers share a short 850 ms stats cache. On read failure, the last list is retained with a waiting indicator. RX and TX are AP-side Mbps, with the observer interval as fallback. PHY is the driver's reported radio rate. Retry and failure counters are cumulative per association in the detail view. An idle client or missing power state is not a failure. The known list keeps up to 512 devices and 40 signal samples each. Leaving requires two complete inventories. Roaming detection is sampled.
+- **Resources → Wi-Fi quality** compares busy/active deltas, per-station RX/TX airtime, temperature, noise, local median time from first ARP probe including retries, rate and counter increments (Δ) where reported. Missing measurements appear as dashes. SVG history uses no CDN. The watchdog samples independently of open pages. Retain full samples for ten minutes, one per minute up to one hour and one per five minutes to 24 h. The display selects 5 min, 1 h or 24 h with at most 288 buckets. Existing live charts remain separate. Anonymous export includes only numerical aggregates by numbered radio and relative times. Traffic patterns may still be sensitive.
+- **Wi-Fi events** filters up to 500 records by interface, level, type and device. Observer status refreshes every 10 seconds, history every 15. Use `podman compose logs --tail=80 -f pi-dock-wifi` for concise status transitions.
+- **Known devices → Retention** defaults to 7 days, range 0–90. Zero clears known devices and event history on the next check. Current status, aliases, aggregate charts, diagnostic and safety ledgers remain. `state/wifi/display.json` stores up to 512 aliases of 48 characters each and the retention policy. Writes check the previous value. `archive.json` is private and normally checkpointed every five minutes and at graceful exit. Abrupt shutdown may lose recent samples.
+- **Check** cannot advance the scheduled vote counter. A consistent negative result preserves evidence, a positive response or identity change invalidates it. Health and action eligibility are distinct. The safety timer, grace countdown, consecutive evidence and stale samples appear separately. A pipe carries progress to the existing supervisor. After 180 s of silence it requests observer termination, allows 20 s and retries after 10 s while the service is running. Recovery limits persist.
+- From the Compose directory run `bash tools/check-compose.sh` for a read-only comparison of service, hash, image tag, mounts, health and log availability. Use `CONTAINER_ENGINE=docker` for Docker. Requires a Compose provider supporting JSON and config hashes.
+
+## Dashboard and storage
+
+Green means local responses, yellow suspicion, orange degradation, red confirmed stall or failure, blue recovery, gray insufficient data or disabled monitoring. **Check** cannot trigger recovery. **Recover** lists affected stations, asks for confirmation, rejects a changed list and requires automatic mode, a testable IPv4 station and all safety limits. It may disconnect your session longer than three seconds. The command queue accepts one request, expiring in 30 seconds.
+
+| Setting | Default | Limits |
+|---|---|---|
+| `mode` | `auto` | `observe` probes only, `off` stops monitoring |
+| `interval` | 30 s | 15–600 |
+| `minimum` | 2 | 2–16 |
+| `failures` | 3 | 3–20 |
+| `grace` | 120 s | 120–3600 |
+| `cooldown` | 900 s | 60–86400 |
+| `hourly` | 2 | 1–6 per AP in a rolling hour, including failed and manual attempts |
+| `references` | empty | up to 32 unicast MACs, one per line |
+| `log_kib`, `backups` | 512, 3 | 64–8192 KiB per file, 1–10 rotations |
+
+Reference devices have priority. A single failure can raise suspicion only. The bind `./state/wifi` preserves `settings.json`, `ledger.json`, `history.json` (40 interventions) and rotating `events.jsonl`. Records may contain private IP and MAC addresses. Kernel warnings are reduced to timestamps and approved codes. Keep these files private and never clear the ledger to bypass the guards. The status and command queue under `/run/pi-dock-wifi/wifi` are temporary. A missing bind or unreadable ledger suspends the worker. For maintenance, create `state/wifi/maintenance`, wait for the UI to confirm and existing work to finish, then remove only that marker when done. Coordinate the legacy service healthcheck separately.
+
+## Update, verification and rollback
+
+Use the [step-by-step shell procedures](../it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) for Podman rootful or the existing Docker Compose provider. Keep console access throughout maintenance. Recreating the primary container interrupts connectivity. Never run two instances in parallel.
+
+1. Extract the release outside the existing source. In the old tree run `python3 -B /path/to/release/tools/prepare_wifi.py "$PWD" ../wifi-130-stage` with Python 3.9+. Inspect the generated overlay, verify both checksum lists in the correct directories and back up the originals listed in `before.sha256`. The tool writes only to a new staging directory. Retain the current image under a rollback tag and record its original tag. The upstream build pulls moving sources.
+2. In an authorized window seed `state/wifi/settings.json` with all defaults and `mode=observe` on a first install. Preserve existing settings. Apply only the reviewed overlay. Validate Compose and rebuild and recreate only `pi-dock-wifi` with `--no-deps`. Keep local operational files, credentials, DNS and terminal services intact.
+3. Check health, dashboard authentication, AP inventory and timestamps. Wait at least 120 seconds and three checks. Test **Check** on each radio. Compare with `iw dev IFACE station dump` and `hostapd_cli -i IFACE status`. Confirm active references return ARP. Observe sleep, roaming and address renewal before enabling `auto`. Test coverage first on VLAN, proxy ARP or multiple BSS networks.
+4. To suspend actions immediately select `observe` or `off`. For full rollback check the installed hashes, restore the original image tag, move aside `config/wifi`, restore the archived originals, validate and recreate the primary service with `--no-deps --no-build`. Retain the persistent state and verify local access.
+
+## Evidence and tests
+
+The regression test models repeated ARP requests and locally generated unicast replies despite normal counters. It checks that only the affected radio cycles and requires ARP replies from both clients before marking the recovery successful. An outgoing frame alone cannot prove delivery. The source review found no explicit ARP drop in the rules inspected. UDP/67 forwarding filters address DHCP. Power save, queues, key state, multicast conversion, driver and firmware remain hypotheses. No radio, security, driver or firewall settings were changed.
+
+Run `python3 -B -m unittest discover -s tests -v` with Python 3.11+ and Bash. Run `node tests/dashboard.cjs` with Playwright and Chrome for offline browser fixtures. Only inside a disposable, offline Linux VM with loopback only, iproute2, procps and root, run `WIFI_DISPOSABLE_VM=yes python3 -uB tests/linux_lab.py`. It creates virtual interfaces and tests real ARP/ND with simulated radio operations. Discard the VM afterwards.
+
+Run `node tests/live.cjs` and `node tests/insights.cjs` for the additional browser regressions. Use jq for the two resolver/collector tests. Verify `dnsmasq.sha256` in the generated stage before and after the upgrade. Preserve existing settings on 1.1. Never unpack the sample tree over a configured router.

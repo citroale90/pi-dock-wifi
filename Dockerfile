@@ -975,8 +975,8 @@ END_CLIENT_IDENTITIES
 RUN chmod 755 /opt/pi-dock-wifi-web/client-identities.sh
 
 # ------------------------------------------------------------------------------
-# CGI: stats.sh - Local system and wireless snapshot, refreshed every two seconds
-# Traduzione / Translation: CGI stats.sh: istantanea locale del sistema e delle radio, aggiornata ogni due secondi
+# CGI: stats.sh - Local system and wireless snapshot, refreshed every second
+# Traduzione / Translation: CGI stats.sh: istantanea locale del sistema e delle radio, aggiornata ogni secondo
 # ------------------------------------------------------------------------------
 RUN tee /var/www/status/cgi-bin/stats.sh > /dev/null <<'END_SCRIPT'
 #!/bin/bash
@@ -1495,6 +1495,7 @@ case "${REQUEST_METHOD:-GET}" in
         reply '200 OK' "$(jq -nc --argjson interfaces "$result" '{success:true,interfaces:$interfaces}')"
         ;;
     POST)
+        if [[ -d /run/pi-dock-wifi/wifi ]]; then touch /run/pi-dock-wifi/wifi/changed; fi
         [[ "${CONTENT_TYPE:-}" == application/x-www-form-urlencoded* &&
            "${CONTENT_LENGTH:-}" =~ ^[1-9][0-9]{0,2}$ && "$CONTENT_LENGTH" -le 128 ]] ||
             fail '400 Bad Request' 'Richiesta non valida.'
@@ -1644,6 +1645,7 @@ write_config() {
 json_list() { if [[ -n "$1" ]]; then printf '%s\n' "$1" | jq -R . | jq -s .; else printf '[]'; fi; }
 decode() { local s=${1//+/ }; [[ "$s" != *\\* ]] || return 1; printf '%b' "${s//%/\\x}"; }
 if [[ "${REQUEST_METHOD:-GET}" == POST ]]; then
+        if [[ -d /run/pi-dock-wifi/wifi ]]; then touch /run/pi-dock-wifi/wifi/changed; fi
     [[ "${CONTENT_LENGTH:-}" =~ ^[0-9]+$ && "$CONTENT_LENGTH" -le 4096 ]] || fail 'Richiesta non valida'
     post=''; IFS= read -r -N "$CONTENT_LENGTH" post || true
     action=''; iface=''; mac=''
@@ -1878,7 +1880,7 @@ http {
             error_page 401 = @dashboard_login;
             try_files $uri $uri/ =404;
         }
-        location ~ ^/cgi-bin/(stats|readlog|fastfetch|pihole|hostapd_ctl|hosts|wps)\.sh$ {
+        location ~ ^/cgi-bin/(stats|readlog|fastfetch|pihole|hostapd_ctl|hosts|wps|wifi)\.sh$ {
             gzip off;
             include /etc/nginx/fastcgi_params;
             fastcgi_pass unix:/var/run/fcgiwrap.socket;
@@ -2253,6 +2255,11 @@ async function logoutDashboard() {
 
   <div class="section">
     <div class="section-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Gestione Hostapd</div>
+    <section id="wifiWatch" aria-live="off"></section>
+    <link rel="stylesheet" href="/wifi-watch.css">
+    <link rel="stylesheet" href="/router-live.css">
+    <link rel="stylesheet" href="/insights.css">
+    <script defer src="/wifi-watch.js"></script>
     <div id="hostapdRestart"></div>
     <div class="hostapd-grid" id="hostapdPanel"><div class="hostapd-card"><div style="padding:14px;text-align:center;color:var(--text-muted)">Caricamento...</div></div></div>
   </div>
@@ -2311,7 +2318,9 @@ async function logoutDashboard() {
 
 <div class="copy-toast" id="copyToast">Copiato!</div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="/router-live.js"></script>
+<script src="/insights.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 // Requests are shared per endpoint; each response body is consumed once. | IT/EN: Le richieste sono condivise per endpoint; ogni corpo di risposta viene consumato una volta sola
 var dashboardRequests=new Map();
@@ -2359,7 +2368,7 @@ document.addEventListener('selectionchange',function(){var s=window.getSelection
 
 // ===== COPY ===== | IT/EN: COPIA
 function showToast(t){var e=document.getElementById('copyToast');e.textContent='Copiato: '+t;e.classList.add('show');setTimeout(function(){e.classList.remove('show')},1500)}
-document.getElementById('clientTables').addEventListener('dblclick',function(e){var td=e.target.closest('td');if(!td)return;var copy=td.querySelector('[data-copy]'),t=copy?copy.dataset.copy:td.textContent.trim();if(t&&t!=='*'){navigator.clipboard.writeText(t).then(function(){showToast(t)});var r=document.createRange();r.selectNodeContents(td);var s=window.getSelection();s.removeAllRanges();s.addRange(r)}});
+document.getElementById('clientTables').addEventListener('dblclick',function(e){if(e.target.closest('button,input,select'))return;var td=e.target.closest('td');if(!td)return;var copy=td.querySelector('[data-copy]'),t=copy?copy.dataset.copy:td.textContent.trim();if(t&&t!=='*'){navigator.clipboard.writeText(t).then(function(){showToast(t)});var r=document.createRange();r.selectNodeContents(td);var s=window.getSelection();s.removeAllRanges();s.addRange(r)}});
 
 // ===== CHART ===== | IT/EN: GRAFICO
 var isDk=function(){return document.documentElement.getAttribute('data-theme')==='dark'};
@@ -2369,8 +2378,9 @@ function cOpts(unit,max){
   return{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{color:c,usePointStyle:true,boxWidth:8,font:{size:11}}},tooltip:{callbacks:{title:function(items){return items.length?new Date(items[0].parsed.x).toLocaleTimeString('it-IT'):''},label:function(item){return item.dataset.label+': '+Number(item.parsed.y).toLocaleString('it-IT',{maximumFractionDigits:1})+' '+unit}}}},scales:{x:{type:'linear',ticks:{color:c,maxTicksLimit:6,font:{size:10},callback:function(value){return new Date(value).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}},grid:{display:false}},y:{beginAtZero:true,max:max,title:{display:true,text:unit,color:c,font:{size:11}},ticks:{color:c,font:{size:10}},grid:{color:g}}}};
 }
 function makeChart(id,unit,max){return new Chart(document.getElementById(id),{type:'line',data:{labels:[],datasets:[]},options:cOpts(unit,max)})}
-var wC=makeChart('wifiChart','KiB/s'),sC=makeChart('systemChart','%',100),tC=makeChart('tempChart','°C');
-var chartList=[wC,sC,tC];
+var wC,sC,tC,chartList=[];
+function loadPlots(){if(!window.Chart)return false; if(chartList.length)return true;wC=makeChart('wifiChart','KiB/s'),sC=makeChart('systemChart','%',100),tC=makeChart('tempChart','°C');
+chartList=[wC,sC,tC];return true;}
 function chartSeries(ch,label,color,dashed){
   var ds=ch.data.datasets.find(function(d){return d.label===label});
   if(!ds){ds={label:label,data:ch.data.datasets.length?ch.data.datasets[0].data.map(function(p){return{x:p.x,y:null}}):[],borderColor:color,backgroundColor:color,borderDash:dashed?[5,4]:[],borderWidth:2,pointRadius:0,pointHoverRadius:4,tension:0,spanGaps:false,fill:false};ch.data.datasets.push(ds)}return ds;
@@ -2395,6 +2405,7 @@ function uChart(ch,wifi,stamp){
   chartAppend(ch,values,stamp);
 }
 function updateCharts(d){
+  if(!loadPlots())return;
   if(chartPaused){iP={};return}var stamp=Date.now();if(chartStamp&&stamp-chartStamp>15000){chartList.forEach(function(ch){chartAppend(ch,{},chartStamp+3000);chartAppend(ch,{},stamp-1)})}chartStamp=stamp;uChart(wC,d.wifi,stamp);
   chartSeries(sC,'CPU','#087fa1');chartSeries(sC,'RAM','#9b5ce5');
   chartAppend(sC,{CPU:chartNumber(d.cpu),RAM:chartNumber(d.ram)},stamp);
@@ -2404,7 +2415,7 @@ function updateCharts(d){
 }
 document.getElementById('chartWindow').addEventListener('change',function(e){var value=Number(e.target.value);if([60,300,900].indexOf(value)>=0){chartWindow=value*1000;redrawCharts()}});
 document.getElementById('chartPause').addEventListener('click',function(){chartPaused=!chartPaused;iP={};this.textContent=chartPaused?'Riprendi grafici':'Ferma grafici';this.setAttribute('aria-pressed',String(chartPaused))});
-new MutationObserver(function(){wC.options=cOpts('KiB/s');sC.options=cOpts('%',100);tC.options=cOpts('°C');redrawCharts()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+new MutationObserver(function(){if(!chartList.length)return;wC.options=cOpts('KiB/s');sC.options=cOpts('%',100);tC.options=cOpts('°C');redrawCharts()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
 // ===== RSSI ===== | IT/EN: RSSI
 function rC(r){return r>=-50?'excellent':r>=-60?'good':r>=-70?'fair':'weak'}
@@ -2418,7 +2429,7 @@ function clientIpLabel(client){
   var titles={lease:'Lease DHCP valido',neighbor:'Indirizzo rilevato nella tabella di rete locale',reservation:'IP prenotato: utilizzo non ancora confermato'};
   return '<span data-copy="'+htmlText(client.ip)+'" title="'+htmlText(titles[client.ip_source]||'Indirizzo locale')+'">'+htmlText(client.ip)+(client.ip_source==='reservation'?' · prenotato':'')+'</span>';
 }
-function rCT(clients,wd){if(wd)lWD=wd;var c=document.getElementById('clientTables'),q=document.getElementById('searchInput').value.toLowerCase();var f=clients.filter(function(x){return(x.ip||'').toLowerCase().indexOf(q)!==-1||(x.hostname||'').toLowerCase().indexOf(q)!==-1||(x.mac||'').toLowerCase().indexOf(q)!==-1});var g={};f.forEach(function(x){if(!g[x.iface])g[x.iface]=[];g[x.iface].push(x)});if(!f.length){delete c.dataset.lh;c.innerHTML='<p style="text-align:center;color:var(--text-muted);padding:14px">Nessun client</p>';return}var h='';for(var i in g){var e=g[i],info=lWD[i]?lWD[i].info:null,ssid=info&&info.ssid||'n/d',cc=info&&info.client_count!==undefined?info.client_count:'n/d',tmp=lWD[i]?lWD[i].temp:null,ts=tmp!=null&&tmp!=='null'?' · '+parseFloat(tmp).toFixed(1)+'°C':'';h+='<div class="interface-block"><div class="interface-header"><span class="iface-tag">'+i+bL(i)+'</span><span>SSID: '+htmlText(ssid)+'</span><span>Client: '+cc+ts+'</span></div><table><thead><tr><th>IP</th><th>Hostname</th><th>MAC</th><th>Segnale</th></tr></thead><tbody>';e.forEach(function(x){h+='<tr><td>'+clientIpLabel(x)+'</td><td>'+htmlText(x.hostname||'Nome non comunicato')+'</td><td>'+htmlText(x.mac)+'</td><td>'+rB(x.rssi)+'</td></tr>'});h+='</tbody></table></div>'}if(c.dataset.lh!==h){var s=window.getSelection();if(!(s&&s.toString().trim().length>0&&c.contains(s.anchorNode))){c.innerHTML=h;c.dataset.lh=h}}}
+
 document.getElementById('searchInput').oninput=function(){rCT(allC)};
 
 // ===== STAT ===== | IT/EN: STATISTICHE
@@ -2426,8 +2437,8 @@ function sV(id,v){var el=document.getElementById(id),n=parseFloat(v);if(isNaN(n)
 
 // ===== MAIN REFRESH ===== | IT/EN: AGGIORNAMENTO PRINCIPALE
 var fE=0;
-async function refresh(){if(rP)return;try{var result=await dashboardRead('/cgi-bin/stats.sh'),r=result.response,t=result.text,j=t.indexOf('{');if(!r.ok)throw 0;if(j===-1)throw 0;var d=JSON.parse(t.substring(j));fE=0;document.getElementById('statusDot').classList.remove('error');document.getElementById('uptime').textContent=d.uptime||'--';sV('cpu',d.cpu);sV('ram',d.ram);sV('temp',d.temp);if(parseFloat(d.cpu)>90)addN('error','CPU '+parseFloat(d.cpu).toFixed(0)+'%');if(parseFloat(d.temp)>80)addN('error','Temp '+parseFloat(d.temp).toFixed(1)+'°C');var cl=[],cm=new Set();Object.keys(d.clients||{}).forEach(function(i){(Array.isArray(d.clients[i])?d.clients[i]:Object.values(d.clients[i]||{})).forEach(function(c){var m=c.mac||'*';cm.add(m);cl.push({ip:c.ip==='non assegnato'?'':c.ip||'',hostname:c.hostname==='*'||c.hostname==='non disponibile'?'':c.hostname||'',mac:m,rssi:c.rssi,iface:i,ip_source:c.ip_source||'none',ip_confirmed:c.ip_confirmed===true})})});if(!fLoad){cm.forEach(function(m){if(!prevMacs.has(m)&&m!=='*'){var x=cl.find(function(c){return c.mac===m});addN('success','Connesso: '+(x&&x.hostname?x.hostname:m))}});prevMacs.forEach(function(m){if(!cm.has(m)&&m!=='*')addN('warn','Disconnesso: '+m)})}fLoad=false;prevMacs=cm;allC=cl;rCT(cl,d.wifi);if(!hLock)rHP(d.wifi);updateCharts(d)}catch(e){fE++;if(fE>=3){document.getElementById('statusDot').classList.add('error');if(fE===3)addN('error','Connessione persa')}}}
-startDashboardPoll(refresh,2000);
+async function refresh(){try{var result=await dashboardRead('/cgi-bin/stats.sh'),r=result.response,t=result.text,j=t.indexOf('{');if(!r.ok)throw 0;if(j===-1)throw 0;var d=JSON.parse(t.substring(j));fE=0;document.getElementById('statusDot').classList.remove('error');document.getElementById('uptime').textContent=d.uptime||'--';sV('cpu',d.cpu);sV('ram',d.ram);sV('temp',d.temp);if(parseFloat(d.cpu)>90)addN('error','CPU '+parseFloat(d.cpu).toFixed(0)+'%');if(parseFloat(d.temp)>80)addN('error','Temp '+parseFloat(d.temp).toFixed(1)+'°C');var cl=[],cm=new Set();Object.keys(d.clients||{}).forEach(function(i){(Array.isArray(d.clients[i])?d.clients[i]:Object.values(d.clients[i]||{})).forEach(function(c){var m=c.mac||'*';cm.add(m);cl.push({...c,ip:c.ip==='non assegnato'?'':c.ip||'',hostname:c.hostname==='*'||c.hostname==='non disponibile'?'':c.hostname||'',mac:m,rssi:c.rssi,iface:i,ip_source:c.ip_source||'none',ip_confirmed:c.ip_confirmed===true})})});if(!fLoad){cm.forEach(function(m){if(!prevMacs.has(m)&&m!=='*'){var x=cl.find(function(c){return c.mac===m});addN('success','Connesso: '+(x&&x.hostname?x.hostname:m))}});prevMacs.forEach(function(m){if(!cm.has(m)&&m!=='*')addN('warn','Disconnesso: '+m)})}fLoad=false;prevMacs=cm;allC=cl;rCT(cl,d.wifi);liveRouter.mark(true);if(!hLock&&!rP)rHP(d.wifi);try{updateCharts(d)}catch(plotError){}}catch(e){liveRouter.mark(false);fE++;if(fE>=3){document.getElementById('statusDot').classList.add('error');if(fE===3)addN('error','Connessione persa')}}}
+startDashboardPoll(refresh,1000);
 
 // ===== HOSTAPD ===== | IT/EN: HOSTAPD
 var hDL={},hDE={},hLock=false;
@@ -2960,3 +2971,9 @@ RUN mkdir -p /opt/pi-dock-wifi-web/languages/it/cgi-bin && cp /var/www/status/*.
 COPY i18n/en/ /opt/pi-dock-wifi-web/languages/en/
 
 COPY config/i18n.sh /bin/i18n.sh
+
+# Wi-Fi data plane observer. Use the existing Python runtime and FastCGI session.
+COPY config/wifi/ /opt/pi-dock-wifi/wifi/
+RUN cd /opt/pi-dock-wifi/wifi && \
+    install -m 755 wifi.sh /var/www/status/cgi-bin/wifi.sh && \
+    install -m 644 wifi-watch.js wifi-watch.css router-live.js router-live.css insights.js insights.css /var/www/status/ && python3 -EB install.py

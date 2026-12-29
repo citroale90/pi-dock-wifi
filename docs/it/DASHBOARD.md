@@ -1,0 +1,53 @@
+[← README](../../README.md) · [Installazione](GUIDA.md) · [Watchdog](WATCHDOG.md) · [English](../en/DASHBOARD.md)
+
+# Dashboard · Pi-Dock-Wifi 1.3.0
+
+Le schermate usano due radio e sette dispositivi simulati. Il dominio, gli indirizzi della rete di esempio, gli alias e le misure sono fittizi. Apri le immagini per leggere i dettagli.
+
+## Risorse e qualità della rete
+
+![Qualità Wi-Fi e risorse del router](../assets/admin-dashboard.jpg)
+
+In **Risorse → Qualità Wi-Fi** scegli una misura e una finestra di 5 minuti, 1 ora o 24 ore. **Canale occupato** aiuta a confrontare le radio. **ARP mediano** misura il tempo di risposta sulla LAN. RX indica i dati ricevuti dal punto di accesso, TX quelli inviati. Dopo l’avvio attendi almeno due campioni per le misure calcolate per differenza. Un trattino indica un dato non disponibile.
+
+**Ordina categorie** permette di trascinare una sezione, spostarla con le frecce o nasconderla. Premi **Salva**. Ordine e visibilità sono specifici del browser. [Vista su smartphone](../assets/admin-mobile.png).
+
+## Client in diretta
+
+![Dettaglio di un client con segnale e traffico in diretta](../assets/admin-clients.png)
+
+La scheda visibile aggiorna i client circa ogni secondo. Seleziona un nome per vedere segnale, traffico, velocità radio e ultima risposta ARP. Con **Modifica nome** imposti un alias associato al MAC e condiviso tra i browser. Salva il campo vuoto per rimuoverlo. Se il dispositivo cambia MAC privato, il nuovo indirizzo viene trattato separatamente.
+
+Gli alias vengono salvati in `state/wifi/display.json`. Continua a gestire nomi DNS e IP fissi in `config/dhcp/dnsmasq.conf`. Commenti, ordine e prenotazioni rimangono intatti.
+
+## Controllare una radio
+
+![Stato del watchdog su due radio](../assets/admin-watchdog.png)
+
+**Associati** conta le stazioni collegate. **Verificabili** conta quelle con dati affidabili per le sonde locali. **Raggiungibili** conta le risposte valide. Un dispositivo appena collegato può risultare associato prima che il router ne conosca l’indirizzo.
+
+Usa **Controlla** per una lettura immediata. **Recupera…** richiede conferma e disconnette temporaneamente i client della radio selezionata. Prima di intervenire da remoto verifica di avere un accesso alternativo. Consulta [soglie, modalità e limiti](WATCHDOG.md).
+
+## Accesso e sistema
+
+Apri la dashboard dalla rete di amministrazione sulla porta `8888` e usa la password configurata per il pannello. [Schermata di accesso](../assets/admin-login.jpg). La scheda **Sistema** mantiene il Raspberry in ASCII nella vista desktop.
+
+![Raspberry Pi in ASCII e informazioni di sistema](../assets/admin-system.png)
+
+## Verificare i log
+
+Dalla directory Compose usa il comando del tuo motore con lo stesso utente e progetto usati per l’avvio.
+
+```sh
+podman compose logs --tail=80 -f pi-dock-wifi
+# Docker
+docker compose logs --tail=80 -f pi-dock-wifi
+```
+
+Se Compose non mostra righe, confronta `podman logs --tail=80 pi-dock-wifi` ed esegui `bash tools/check-compose.sh` dalla directory del progetto. Per Docker usa `CONTAINER_ENGINE=docker bash tools/check-compose.sh`. Il controllo verifica la selezione del servizio, il tag, i metadati, i volumi, lo stato di salute e la disponibilità dei log. I messaggi di stato possono essere distanziati anche di minuti.
+
+## Condividere misure e schermate
+
+**Esporta anonimo** genera misure aggregate con riferimenti temporali relativi. Il profilo di utilizzo resta visibile. Prima di condividere controlla il contenuto. Conserva in privato configurazioni, stato, log e schermate reali.
+
+Per riprodurre le immagini su un computer di sviluppo con Node.js, Playwright e Chrome, esegui `node tests/screenshots.cjs ./preview`. Il test intercetta le richieste del browser, carica le risorse pubbliche locali e usa soltanto dati simulati. Senza argomento aggiorna direttamente `docs/assets`.

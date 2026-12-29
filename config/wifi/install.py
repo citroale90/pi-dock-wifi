@@ -1,0 +1,55 @@
+"""Image build hook. Enrich the existing collector in place, keeping locale helpers."""
+
+from pathlib import Path
+import subprocess
+
+APP = Path("/opt/pi-dock-wifi/wifi")
+
+
+def enrich(source):
+    edits = [
+        (
+            'stations=$(iw dev "$iface" station dump 2>/dev/null)',
+            'stations=$(iw dev "$iface" station dump 2>/dev/null) || exit 1',
+        ),
+        (
+            '$1=="signal:" {signal[m]=$2}',
+            """$1=="signal:" {signal[m]=$2}
+        $1=="rx" && $2=="bytes:" {rx[m]=$3}
+        $1=="tx" && $2=="bytes:" {tx[m]=$3}
+        $1=="connected" && $2=="time:" {age[m]=$3}""",
+        ),
+        (
+            r'printf "%s\t%s\n",m,r}}',
+            r'printf "%s\t%s\t%s\t%s\t%s\n",m,r,rx[m],tx[m],age[m]}}',
+        ),
+        (
+            "{rssi:($row[1]|tonumber)}",
+            """{rssi:($row[1]|tonumber),rx_bytes:($row[2]|tonumber? // null),
+             tx_bytes:($row[3]|tonumber? // null),age:($row[4]|tonumber? // null)}""",
+        ),
+    ]
+    for before, after in edits:
+        if source.count(before) != 1:
+            raise ValueError("Unrecognized stats collector: " + before)
+        source = source.replace(before, after)
+    subprocess.run(["bash", "-n"], input=source, text=True, check=True)
+    return source
+
+
+def install(root):
+    web = root / "var/www/status"
+    langs = root / "opt/pi-dock-wifi-web/languages"
+    for name, path in [("web", web), ("it", langs / "it"), ("en", langs / "en")]:
+        stats = path / "cgi-bin/stats.sh"
+        if name != "web" and not stats.exists():
+            continue
+        target = root / APP.relative_to("/") / ("stats-" + name + ".sh")
+        target.write_text(enrich(stats.read_text()))
+        target.chmod(0o644)
+        stats.write_text(f"#!/bin/bash\nexec python3 -EB {APP}/stats_cache.py {name}\n")
+        stats.chmod(0o755)
+
+
+if __name__ == "__main__":
+    install(Path("/"))

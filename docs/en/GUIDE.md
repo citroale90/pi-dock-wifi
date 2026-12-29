@@ -1,6 +1,9 @@
-[← README](../../README.en.md) · [Kernel](KERNEL.md) · [Hardware](HARDWARE.md) · [DHCP and firewall](NETWORK.md) · [Italiano](../it/GUIDA.md)
+[Dashboard](DASHBOARD.md) · [Wi-Fi watchdog](WATCHDOG.md) · [← README](../../README.en.md) · [Kernel](KERNEL.md) · [Hardware](HARDWARE.md) · [DHCP and firewall](NETWORK.md) · [Italiano](../it/GUIDA.md)
 
 # Installation and configuration
+
+
+For an existing router, use the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Dashboard names live in `state/wifi/display.json`. Compare the checksum of `config/dhcp/dnsmasq.conf` before and after maintenance.
 
 **Path:** prepare → configure → build → start → verify.
 
@@ -69,8 +72,12 @@ Set Ethernet interface, NetworkManager profile UUID, expected IPv4 network and g
 
 ```sh
 mkdir -p state/uplink logs services/pihole/etc-pihole services/ttyd/home config/dhcp/leases
+mkdir -p state/wifi
+chmod 700 state/wifi
 touch config/dhcp/leases/dnsmasq.leases
 ```
+
+On a new installation with no `settings.json` the watchdog defaults to `auto`. To start in `observe` before boot, follow [first-time setup](WATCHDOG.md#first-time-setup).
 
 Deny lists start empty. Do not import someone else’s credentials, Pi-hole data or leases. All 25 original reservations remain as anonymized, disabled examples.
 
@@ -187,6 +194,7 @@ Technical reference by area. Runtime files are ready to use; no npm stage is req
 | Path | Purpose |
 |---|---|
 | `config/entrypoint.sh` | INIT/runtime phases, bridge, hostapd, DHCP, web, process supervision and cleanup; language/placeholder checks |
+| `config/wifi/` · `state/wifi/` | [Wi-Fi watchdog](WATCHDOG.md), settings, safeguards and history |
 | `config/healthcheck.sh` | Service/socket checks, repair attempts, counters and last-resort restart |
 | `config/logger.sh` | Timestamps, log writing, synchronization and rotation |
 | `config/start-scripts/start_hostapd.sh` | Radio startup, waits and logs |
@@ -247,6 +255,8 @@ Translations and reference catalogues are bundled. To customize text, edit the r
 Every three minutes or so, a stable router logs two independent messages: `[OK] IP: … - GW: … - WAN: UP` and `[OK] Health check passed.` The first requires a ping reply through the configured uplink. If all three targets are silent, the log says `no ping replies`. The second confirms that Wi-Fi, DHCP and LAN routes passed their local checks. Changes and recovery are logged when detected.
 
 ## Updates and shutdown
+
+To upgrade a configured router from 1.0 or 1.1 to **1.3.0**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
 
 ```sh
 # Official Pi-hole image: the tag remains the one declared in Compose.

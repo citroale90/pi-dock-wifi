@@ -83,6 +83,7 @@ write_config() {
 json_list() { if [[ -n "$1" ]]; then printf '%s\n' "$1" | jq -R . | jq -s .; else printf '[]'; fi; }
 decode() { local s=${1//+/ }; [[ "$s" != *\\* ]] || return 1; printf '%b' "${s//%/\\x}"; }
 if [[ "${REQUEST_METHOD:-GET}" == POST ]]; then
+        if [[ -d /run/pi-dock-wifi/wifi ]]; then touch /run/pi-dock-wifi/wifi/changed; fi
     [[ "${CONTENT_LENGTH:-}" =~ ^[0-9]+$ && "$CONTENT_LENGTH" -le 4096 ]] || fail 'Invalid request'
     post=''; IFS= read -r -N "$CONTENT_LENGTH" post || true
     action=''; iface=''; mac=''

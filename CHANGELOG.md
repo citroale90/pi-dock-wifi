@@ -1,0 +1,35 @@
+# Pi-Dock-Wifi
+
+## 1.3.0 · 2026-12-29
+
+### Italiano
+
+La versione 1.3.0 include il watchdog della 1.1. Chi aggiorna dalla release pubblica [v2026.11.28](https://github.com/citroale90/pi-dock-wifi/releases/tag/v2026.11.28) può seguire direttamente la [procedura per la base 1.0](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata). [Schermate e guida della dashboard](docs/it/DASHBOARD.md).
+
+- Dashboard in due lingue con categorie ordinabili, visibilità, dettagli live, alias senza scrittura su dnsmasq e storico locale limitato. Nuovi grafici SVG, filtri, esportazione aggregata e cache condivisa per le statistiche.
+- Watchdog con supervisione dell'avanzamento, verifiche manuali separate dal conteggio e distinzione fra stato misurato e sospensione del recupero.
+- Aggiornamento selettivo da 1.0 e 1.1, verifica del file DHCP e controllo Compose dal solo host. Ricostruire l'immagine. Nessun nuovo servizio, privilegio o parametro obbligatorio per chi usa già 1.1.
+
+### English
+
+Version 1.3.0 includes the 1.1 watchdog. Users of the previous public release [v2026.11.28](https://github.com/citroale90/pi-dock-wifi/releases/tag/v2026.11.28) can use the [1.0 upgrade procedure](docs/en/WATCHDOG.md#update-verification-and-rollback) directly. [Dashboard screenshots and guide](docs/en/DASHBOARD.md).
+
+- Bilingual dashboard with reorderable sections, live details, display-only aliases, bounded local history, SVG charts, filters, aggregate export and shared stats cache.
+- Progress supervision and independent manual checks. Recovery limits remain separate from connectivity.
+- Selective 1.0 and 1.1 upgrade, DHCP file checksums and host-side Compose verification. Rebuild the image. No new services, privileges or mandatory settings for 1.1 installations.
+
+## 1.1.0 · 2026-12-29
+
+### Italiano
+
+- Watchdog per radio con verifica ARP, Neighbor Discovery, contatori per stazione e conferma delle associazioni prima e dopo l'intervento.
+- Recupero circoscritto alla singola interfaccia. Aggiunti limiti persistenti, coordinamento con WPS, ACL e healthcheck, sospensione per manutenzione e registro diagnostico locale.
+- Dashboard italiana e inglese con stato, storico, modalità di lavoro e conferma dei comandi. Aggiunti test riproducibili e preparazione offline dell'aggiornamento.
+- Richiede il nuovo bind `./state/wifi` e la ricostruzione dell'immagine. Lo stato amministrativo `DISABLED` con socket reattivo viene rispettato. Vedi [aggiornamento e ritorno alla versione precedente](docs/it/WATCHDOG.md).
+
+### English
+
+- Per-radio ARP and Neighbor Discovery checks with station counters and fresh association checks before and after intervention.
+- Selective cycling, persistent limits, WPS, ACL and health coordination, maintenance guard and bounded local diagnostics.
+- Italian and English dashboard controls and history, reproducible tests and an offline upgrade tool.
+- Rebuild the image and add the `./state/wifi` mount. A responsive, administratively disabled AP remains disabled. See [upgrade and rollback](docs/en/WATCHDOG.md).

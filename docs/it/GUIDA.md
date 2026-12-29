@@ -1,6 +1,9 @@
-[← README](../../README.md) · [Kernel](KERNEL.md) · [Hardware](HARDWARE.md) · [DHCP e firewall](RETE.md) · [English](../en/GUIDE.md)
+[Dashboard](DASHBOARD.md) · [Watchdog Wi-Fi](WATCHDOG.md) · [← README](../../README.md) · [Kernel](KERNEL.md) · [Hardware](HARDWARE.md) · [DHCP e firewall](RETE.md) · [English](../en/GUIDE.md)
 
 # Installazione e configurazione
+
+
+Per un router già configurato usa [aggiornamento e rollback](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata). Le modifiche ai nomi dal pannello interessano solo `state/wifi/display.json`. Prima e dopo la manutenzione confronta l’impronta di `config/dhcp/dnsmasq.conf`.
 
 **Percorso:** preparare → configurare → costruire → avviare → verificare.
 
@@ -69,8 +72,12 @@ In `config.json` impostare interfaccia Ethernet, UUID del profilo NetworkManager
 
 ```sh
 mkdir -p state/uplink logs services/pihole/etc-pihole services/ttyd/home config/dhcp/leases
+mkdir -p state/wifi
+chmod 700 state/wifi
 touch config/dhcp/leases/dnsmasq.leases
 ```
+
+Alla prima installazione, senza un file `settings.json`, il watchdog usa `auto`. Per iniziare in `observe` prima dell’avvio, segui [le istruzioni per la prima configurazione](WATCHDOG.md#prima-configurazione).
 
 Le deny list sono inizialmente vuote. Non copiare credenziali, dati Pi-hole o lease da un’installazione altrui. Le 25 prenotazioni originali sono conservate come esempi anonimi commentati.
 
@@ -187,6 +194,7 @@ Consultazione tecnica per area. I file runtime sono già pronti; non serve una f
 | Percorso | Funzione |
 |---|---|
 | `config/entrypoint.sh` | Fasi INIT/runtime, bridge, hostapd, DHCP, web, processi di controllo e cleanup; controlla lingua e segnaposto prima di proseguire |
+| `config/wifi/` · `state/wifi/` | [Watchdog Wi-Fi](WATCHDOG.md), impostazioni, protezioni e storico |
 | `config/healthcheck.sh` | Controlli socket/processi, tentativi di riparazione, contatori e riavvio come ultima risorsa |
 | `config/logger.sh` | Timestamp, log, rotazione e sincronizzazione fra processi |
 | `config/start-scripts/start_hostapd.sh` | Avvio delle due istanze/configurazioni radio, attese e log |
@@ -252,6 +260,8 @@ Le traduzioni e i cataloghi di riferimento sono inclusi. Per personalizzare i te
 Con rete stabile compaiono circa ogni tre minuti due messaggi indipendenti: `[OK] IP: … - GW: … - WAN: UP` e `[OK] Healthcheck superato.` Il primo richiede una risposta al ping attraverso l’interfaccia configurata. Se nessuno dei tre indirizzi risponde, il log riporta `nessuna risposta ai ping`. Il secondo conferma che Wi-Fi, DHCP e rotte LAN hanno superato i controlli locali. I cambiamenti e il recupero vengono registrati quando sono rilevati.
 
 ## Aggiornamenti e arresto
+
+Per passare dalla 1.0 o 1.1 alla **1.3.0** su un router configurato segui la [procedura selettiva](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata). Conserva una copia privata della configurazione e dell’immagine precedente. L’aggiornamento del solo `pi-dock-wifi` interrompe brevemente il Wi-Fi. Le istruzioni sotto riguardano la manutenzione dell’intero stack.
 
 ```sh
 # Immagine ufficiale Pi-hole: il tag resta quello dichiarato nel Compose.
