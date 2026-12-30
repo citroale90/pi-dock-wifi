@@ -171,11 +171,12 @@ const liveRouter = (() => {
   function draw(clients,wd){
     if(wd)lWD=wd;
     const details=window.wifiDetails;
+    const associated=new Set(clients.map(c=>c.mac));
     const keys=new Set(clients.map(c=>c.iface+'|'+c.mac));
     if(!keys.has(expanded))expanded=null;
     const q=by('searchInput').value.trim().toLowerCase(), filtered=new Map();
     for(const c of clients){
-      const proxy=details?.repeater?.(c);
+      const proxy=details?.repeater?.(c,associated);
       const ip=proxy?.ip||c.ip;
       const matches=s=>String(s||'').toLowerCase().includes(q);
       if(q&&![ip,c.mac,c.hostname,c.iface,details?.alias(c.mac)].some(matches)&&
@@ -218,7 +219,8 @@ const liveRouter = (() => {
           cells[0].innerHTML=clientIpLabel(x);row.prevIp=x.ip+'|'+x.ip_source;
         }
         row.badge.hidden=!x.proxy;
-        replace(row.badge,x.proxy?tr('Ripetitore','Repeater')+' · '+x.proxy.count+' '+tr('client',x.proxy.count===1?'client':'clients'):'');
+        replace(row.badge,x.proxy?tr('Ripetitore','Repeater')+' · '+x.proxy.count+' '+tr('client',x.proxy.count===1?'client':'clients')+' · '+
+          (x.proxy.source==='direct'?tr('Diretta','Live'):tr('Stima','Estimate')):'');
         row.trigger.setAttribute('aria-expanded',String(key===expanded));
         row.trigger.title=tr('Dettagli e nome visualizzato','Details and display name');
         replace(row.trigger,x.hostname||tr('Nome non comunicato','No hostname'));

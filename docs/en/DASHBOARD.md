@@ -1,6 +1,6 @@
 [← README](../../README.en.md) · [Setup](GUIDE.md) · [Watchdog](WATCHDOG.md) · [Italiano](../it/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.5.0
+# Dashboard · Pi-Dock-Wifi 1.6.0
 
 The screenshots use two simulated radios and seven example clients. Network addresses, names and measurements are synthetic. Open the images for a closer look.
 
@@ -31,16 +31,23 @@ Aliases are saved in `state/wifi/display.json`. Continue managing DNS names and 
 
 ## Proxy ARP repeaters
 
-Open **Watchdog Wi-Fi → Repeaters**. Enter the Wi-Fi MAC associated with the AP, one per line. The first example follows DHCP. The second specifies the primary IPv4 address.
+Open **Wi-Fi watchdog → Repeaters**. Use the station MAC shown by the router. Enter one repeater per line. You can follow DHCP, pin the primary IPv4 and optionally add a read-only HTTP path. Replace these examples with local values.
 
 ```text
-02:00:00:00:00:01
-02:00:00:00:00:02 192.0.2.10
+02:00:00:00:00:01 /clients
+02:00:00:00:00:02 192.0.2.10 :8080/api/stations
+02:00:00:00:00:03
 ```
 
-Replace the examples with local values. Save and wait for a complete sample. Open the repeater name in the client list to view available DHCP names, addresses and **Cached** entries. Searching for a downstream device returns its parent row. Addresses with insufficient evidence appear only in the **Unverified addresses** count.
+Save, wait for the next sample and expand the repeater in the client list. Searching for a downstream name, MAC or IPv4 returns the repeater row.
 
-The count is an estimate based on valid leases and bridge ARP entries at sampling time. Quiet devices can disappear and disconnected devices may remain cached. Reachability and ARP latency refer to the repeater. Delete its line and save to remove it. See [verification rules](WATCHDOG.md#proxy-arp-repeaters).
+- **Associated with repeater** shows the sample time and the MACs reported by its API. The repeater measures signal in dBm. The dashboard fills in names and addresses from unique leases and leaves conflicting IPs pending. Channel, forwarding, TX failures and bridge reconnects appear when available.
+- **No associated clients** means the repeater returned a valid empty list, even if the bridge still has cached addresses.
+- **ARP and DHCP estimate** applies to the third line and whenever polling fails or expires. The estimate can include disconnected devices or miss quiet ones. The panel shows the reason for the fallback.
+
+A device moving to the router appears only once. Roaming events require two recent observations of the same MAC. ARP reachability always refers to the repeater. Clear the path to return to estimates or remove the entire line to unregister the repeater. [JSON format and verification rules](WATCHDOG.md#proxy-arp-repeaters).
+
+In the [demo](https://citroale90.github.io/pi-dock-wifi/), use **Demo · Repeater** in the watchdog panel to try live results, an empty list, an offline API and roaming to the router. All data is simulated.
 
 ## Check a radio
 

@@ -78,26 +78,39 @@
     }
   }
   function configureProxies(){
-    const previous=snapshot.config.repeaters||{};
+    const previous=snapshot.config.repeaters||{},previous_api=snapshot.repeater_api||{};
     const form=el('form'),input=el('textarea'),footer=el('div',null,'ww-actions');
-    const label=el('label',t('Un MAC per riga, seguito da IPv4 facoltativo','One MAC per line, optionally followed by IPv4'));
+    const label=el('label',t('Una riga per ripetitore · MAC [IPv4] [percorso API]','One repeater per line · MAC [IPv4] [API path]'));
     input.rows=5;input.spellcheck=false;input.autocapitalize='none';
-    input.value=Object.entries(previous).map(([m,ip])=>[m,ip].join(' ').trim()).join('\n');
-    input.placeholder='02:00:00:00:00:01 192.0.2.10';
+    input.value=Object.entries(previous).map(([m,ip])=>[m,ip,previous_api[m]].filter(Boolean).join(' ')).join('\n');
+    input.placeholder='02:00:00:00:00:01 /clients';
     label.append(input);
     footer.append(close,el('button',t('Salva','Save'),'btn-sm ww-primary'));
     title.textContent=t('Ripetitori Proxy ARP','Proxy ARP repeaters');
     notice.textContent='';
-    form.append(el('p',t('Usa il MAC Wi-Fi del ripetitore. Senza IPv4 serve un solo lease DHCP valido. I client a valle sono indicativi e non contano per il recupero.',
-      'Use the Wi-Fi MAC of the repeater. Without IPv4, a single valid DHCP lease is required. Inferred clients never count toward recovery.')),
-      label,el('p',t('Massimo 16. Cancella una riga per rimuoverla. Le modifiche riavviano la stabilizzazione.',
-      'Up to 16. Delete a line to remove it. Changes restart the settling period.')),notice,footer);
+    form.append(el('p',t('Senza IPv4 viene usato il lease DHCP. Aggiungi un percorso per leggere la lista JSON dal ripetitore ogni 15 secondi.',
+      'Omit IPv4 to use DHCP. Add a path to read the repeater’s JSON list every 15 seconds.')),
+      label,el('p',t('Esempi di percorso · /clients oppure :8080/api/stations. Solo HTTP locale, senza credenziali. Lascia vuoto il percorso per usare solo la stima ARP.',
+      'Path examples · /clients or :8080/api/stations. Local HTTP only, without credentials. Omit the path to use ARP estimates only.')),
+      el('p',t('Fino a 16 ripetitori. Cancella una riga per rimuoverla. Ogni ripetitore conta come una stazione.',
+      'Up to 16 repeaters. Delete a line to remove it. Each repeater counts as one station.')),notice,footer);
     form.onsubmit=e=>{
       e.preventDefault();
-      const repeaters={},used=new Set();
-      for(const line of input.value.toLowerCase().split('\n')){
+      const repeaters={},api={},used=new Set();
+      for(const line of input.value.split('\n')){
         if(!line.trim())continue;
-        const [mac,ip='',extra]=line.trim().split(/\s+/);
+        const fields=line.trim().split(/\s+/),mac=fields.shift().toLowerCase();
+        const ip=fields.length&&!/^[:/]/.test(fields[0])?fields.shift():'';
+        const path=fields.shift()||'';
+        if(path){
+          const match=path.match(/^(?::([1-9]\d{0,4}))?(?:\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*)+$/);
+          const port=Number(match?.[1]||80);
+          if(!match||path.length>48||(port!==80&&(port<1024||port>65535))){
+            notice.textContent=t('Percorso locale non valido. Usa ad esempio /clients.','Invalid local path. Try /clients.');return;
+          }
+          api[mac]=path;
+        }
+        const extra=fields.length;
         const octets=ip.split('.');
         if(!/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(mac)||parseInt(mac,16)%2||
            !parseInt(mac.replaceAll(':',''),16)||Object.hasOwn(repeaters,mac)||extra||
@@ -109,7 +122,7 @@
         }
         repeaters[mac]=ip;used.add(ip);
       }
-      send({action:'repeaters',previous,repeaters});
+      send({action:'repeaters',previous,repeaters,previous_api,api});
     };
     dialog.replaceChildren(title,form);dialog.showModal();
   }
@@ -192,6 +205,7 @@
     if(!paused&&!s.stale){
       if(r.incomplete_checks>1)row(t('Letture incomplete di fila','Consecutive incomplete checks'),r.incomplete_checks);
       if(r.repeaters)row(t('Ripetitori · client a valle','Repeaters · downstream clients'),r.repeaters+' · '+r.downstream);
+      if(r.repeaters&&r.direct!=null)row(t('Liste dirette','Direct lists'),r.direct+' / '+r.repeaters);
       if(r.ambiguous)row(t('IPv4 ambigui esclusi','Ambiguous IPv4 excluded'),r.ambiguous);
       if(r.missing_references?.length)row(t('Riferimenti senza risposta','Unanswered references'),
         r.missing_references.join(' · '));
@@ -251,5 +265,6 @@
     }finally{loading=false;}
   }
   settings.disabled=proxies.disabled=true;
+  window.addEventListener('pdw:refresh',load);
   startDashboardPoll(load,10000);
 })();

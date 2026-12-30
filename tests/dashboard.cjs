@@ -93,9 +93,11 @@ for(const [lang,html] of [['it',it],['en',read('i18n/en/index.html')]]){
   const map=dialog.locator('textarea'),apply=dialog.locator('.ww-primary');
   await map.fill('02:00:00:00:AB:01\n02:00:00:00:ab:01');
   await apply.click();assert.equal(posts.length,3);assert.ok(await dialog.isVisible());
-  await map.fill('02:00:00:00:AB:01\n02:00:00:00:ab:02 192.0.2.14');
+  await map.fill('02:00:00:00:AB:01 https://invalid.example/');
+  await apply.click();assert.equal(posts.length,3);assert.ok(await dialog.isVisible());
+  await map.fill('02:00:00:00:AB:01 /clients\n02:00:00:00:ab:02 192.0.2.14 :8080/api/Stations');
   await apply.click();await dialog.waitFor({state:'hidden',timeout:2000});
-  assert.deepEqual(posts[3],{action:'repeaters',previous:{},repeaters:{'02:00:00:00:ab:01':'','02:00:00:00:ab:02':'192.0.2.14'}});
+  assert.deepEqual(posts[3],{action:'repeaters',previous:{},previous_api:{},api:{'02:00:00:00:ab:01':'/clients','02:00:00:00:ab:02':':8080/api/Stations'},repeaters:{'02:00:00:00:ab:01':'','02:00:00:00:ab:02':'192.0.2.14'}});
   assert.deepEqual(errors,[]);
   console.log(lang,'6 widths × 2 themes, confirm, cancel, check and settings OK');
   await page.close();

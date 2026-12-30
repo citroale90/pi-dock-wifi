@@ -88,11 +88,13 @@ window.wifiDetails=(()=>{
       finally{submit.disabled=false;}
     };
   }
-  function repeater(x){
+  function repeater(x,associated){
     const sample=data.devices?.[x.mac];
     if(data.stale||!sample?.repeater||sample.iface!==x.iface||
        (Number.isFinite(x.age)&&x.age<sample.age))return null;
-    return {...sample.repeater,ip:sample.ip};
+    const g=sample.repeater,children=g.children.filter(c=>!associated.has(c.mac));
+    const excluded=g.children.length-children.length;
+    return {...g,children,ip:sample.ip,count:g.count-excluded,uncertain:(g.uncertain||0)+excluded};
   }
   function downstream(cell,group){
     const rows=group?.children||[];
@@ -102,19 +104,45 @@ window.wifiDetails=(()=>{
     cell.proxy.replaceChildren();
     cell.proxy.hidden=!group;
     if(!group)return;
-    cell.proxy.append(el('strong',null,t('Client a valle · stima ARP e DHCP','Downstream clients · ARP and DHCP estimate')));
+    const direct=group.source==='direct',bridge=group.bridge||{};
+    const title=direct?t('Associati al ripetitore','Associated with repeater'):t('Stima ARP e DHCP','ARP and DHCP estimate');
+    cell.proxy.append(el('strong',null,title+(direct?' · '+stamp(group.at):'')));
+    if(group.error){
+      const reason={stale:t('Lista non aggiornata','List not current'),identity:t('Identità non confermata','Identity unconfirmed'),
+        timeout:t('Tempo scaduto','Timed out'),invalid:t('Lista non valida','Invalid list')}[group.error]||t('API non disponibile','API unavailable');
+      cell.proxy.append(el('span','pdw-api-note',reason));
+    }
     const list=el('ul');
     for(const child of rows){
       const li=el('li'),identity=child.hostname||child.mac;
-      li.append(el('b',null,identity),el('span',null,child.ip),el('span','pdw-muted',
-        [child.hostname?child.mac:'',child.stale?t('In cache','Cached'):''].filter(Boolean).join(' · ')));
+      li.append(el('b',null,identity),el('span',null,child.ip||t('IP in attesa','IP pending')),
+        el('span','pdw-muted',child.hostname?child.mac:''));
+      if(direct)li.append(el('span','pdw-dbm',number(child.rssi,' dBm')));
+      else if(child.stale)li.append(el('span','pdw-muted',t('In cache','Cached')));
       list.append(li);
     }
-    const note=t('Una sola stazione Wi-Fi. La presenza in cache non conferma che il dispositivo sia online.',
-      'One Wi-Fi station. A cached entry does not confirm the device is online.');
+    cell.proxy.append(list);
+    if(!rows.length)cell.proxy.append(el('p','pdw-muted',
+      direct&&!group.uncertain?t('Nessun client associato','No associated clients'):t('Nessun client verificabile','No verified clients')));
+    if(direct&&Object.keys(bridge).length){
+      const grid=el('dl','pdw-stats');
+      for(const [key,label] of [['ready','Bridge'],['forwarding',t('Inoltro','Forwarding')],['hooks_healthy',t('Intercettazione','Hooks')],
+          ['channel',t('Canale','Channel')],['tx_fail',t('Errori TX','TX errors')],['reconnects',t('Riconnessioni','Reconnects')],
+          ['ap_to_sta','AP → STA'],['sta_to_ap','STA → AP']]){
+        const v=bridge[key];if(v==null)continue;
+        const item=el('div'),isFlag=typeof v==='boolean';
+        item.append(el('dt',null,label),el('dd',v===false?'pdw-api-note':null,isFlag?(v?'OK':t('Inattivo','Inactive')):number(v)));
+        grid.append(item);
+      }
+      cell.proxy.append(grid);
+    }
+    const note=direct?t('Una sola stazione per il watchdog. Il segnale è misurato dal ripetitore.',
+      'One station for the watchdog. Signal strength is measured by the repeater.'):
+      t('Una sola stazione Wi-Fi. Le voci in cache possono riguardare dispositivi disconnessi.',
+      'One Wi-Fi station. Cached entries may include disconnected devices.');
     const extra=group.count>rows.length?' '+t('Mostrati i primi 64.','Showing the first 64.'):'';
-    const unknown=group.uncertain?' '+t('Indirizzi non verificati','Unverified addresses')+' · '+group.uncertain:'';
-    cell.proxy.append(list,el('p','pdw-muted',note+extra+unknown));
+    const unknown=group.uncertain?' '+t('Voci escluse','Excluded entries')+' · '+group.uncertain:'';
+    cell.proxy.append(el('p','pdw-muted',note+extra+unknown));
   }
   function populate(cell,x){
     const mac=x.mac;
@@ -147,7 +175,7 @@ window.wifiDetails=(()=>{
       ['Airtime',number(p.airtime,' %')],
       [t('Ultima risposta ARP','Last ARP reply'),stamp(p.last_arp||known.last_arp)],
       [t('Tempo ARP','ARP time'),number(p.arp_ms,' ms')],
-      ['Roaming',moved?moved.origin+' → '+moved.iface+' · '+stamp(moved.at):'—'],
+      ['Roaming',moved?(moved.origin.includes(':')?name(moved.origin):moved.origin)+' → '+(moved.iface.includes(':')?name(moved.iface):moved.iface)+' · '+stamp(moved.at):'—'],
       [t('Campione radio','Radio sample'),stamp(data.at)]
     ];
     for(const [title,value] of metrics){
@@ -258,6 +286,7 @@ window.wifiDetails=(()=>{
   const logSec=sections.get('log');logSec.querySelector('.section-title').after(events);
   function drawEvents(){
     if(!events.open)return;
+    const location=id=>id?.includes(':')?name(id):id;
     const stream=data.events||[],q=query.value.trim().toLowerCase();
     for(const [sel,key] of [[radioFilter,'iface'],[type,'kind']]){
       const values=[...new Set(stream.map(e=>e[key]))].sort();
@@ -265,7 +294,7 @@ window.wifiDetails=(()=>{
       if(JSON.stringify(values)===sel.dataset.list)continue;
       sel.dataset.list=JSON.stringify(values);const old=sel.value;
       sel.length=1;
-      for(const value of values)sel.add(new Option(key==='kind'?kinds[value]||value:value,value));
+      for(const value of values)sel.add(new Option(key==='kind'?kinds[value]||value:location(value),value));
       sel.value=old;
     }
     const rows=[];
@@ -274,7 +303,7 @@ window.wifiDetails=(()=>{
           (type.value&&type.value!==e.kind)||(level.value&&level.value!==e.severity)||
           (q&&![e.mac,name(e.mac),data.known?.[e.mac]?.hostname].some(s=>s?.toLowerCase().includes(q))))continue;
       const item=el('div','pdw-logrow');item.dataset.severity=e.severity;
-      const title=[e.origin?e.origin+' → '+e.iface:e.iface,kinds[e.kind]||e.kind,name(e.mac),describe(e.reason),describe(e.hold)];
+      const title=[e.origin?location(e.origin)+' → '+location(e.iface):location(e.iface),kinds[e.kind]||e.kind,name(e.mac),describe(e.reason),describe(e.hold)];
       item.append(el('small','pdw-muted',stamp(e.at)),el('span',null,title.filter(Boolean).join(' · ')));rows.push(item);
     }
     eventRows.replaceChildren(...(rows.length?rows:[el('p','pdw-muted',t('Nessun evento','No events'))]));
@@ -301,6 +330,7 @@ window.wifiDetails=(()=>{
     }
     draw();
   }
+  window.addEventListener('pdw:refresh',load);
   window.addEventListener('DOMContentLoaded',()=>startDashboardPoll(load,15000));
   return {alias,populate,repeater};
 })();

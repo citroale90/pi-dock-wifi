@@ -55,11 +55,15 @@ function demo(it) {
   }
   const parent=stats.clients[stations[0]][2];
   status.config.repeaters={[parent.mac]:''};
+  status.repeater_api={[parent.mac]:'/clients'};
   const children=['lamp','thermostat'].map((hostname,i)=>({
-    mac:'02:00:00:00:fd:0'+(i+1),ip:'192.0.2.'+(81+i),hostname,stale:Boolean(i)
+    mac:'02:00:00:00:fd:0'+(i+1),ip:'192.0.2.'+(81+i),hostname,rssi:i?-62:-46
   }));
-  Object.assign(info.devices[parent.mac],{ip:parent.ip,repeater:{count:children.length,children,uncertain:0}});
-  Object.assign(status.radios[stations[0]],{repeaters:1,downstream:children.length});
+  Object.assign(info.devices[parent.mac],{ip:parent.ip,repeater:{
+    source:'direct',at,count:children.length,children,uncertain:0,
+    bridge:{ready:true,forwarding:true,hooks_healthy:true,channel:6,tx_fail:3,reconnects:1,ap_to_sta:1420,sta_to_ap:2155}
+  }});
+  Object.assign(status.radios[stations[0]],{repeaters:1,direct:1,downstream:children.length});
   return {stats,info,status};
 }
 

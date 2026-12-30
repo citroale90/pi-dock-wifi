@@ -69,3 +69,8 @@ html{scroll-padding-top:64px}
 .pdw-downstream ul{margin:5px 0;list-style:none;padding:0}
 .pdw-downstream li{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:4px;padding:7px 0;border-bottom:1px solid var(--border)}
 .pdw-downstream p{margin:5px 0 0;font-size:.77rem}
+
+.pdw-downstream .pdw-api-note{display:block;color:var(--text);font-weight:600;margin:6px 0}
+.pdw-downstream .pdw-dbm{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--accent)}
+.pdw-downstream li{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));align-items:center}
+.pdw-downstream .pdw-stats{margin:10px 0}

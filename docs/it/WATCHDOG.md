@@ -1,6 +1,6 @@
 [Guida](GUIDA.md) · [English](../en/WATCHDOG.md) · [Dashboard](DASHBOARD.md) · [Changelog](../../CHANGELOG.md)
 
-# Watchdog Wi-Fi 1.5.0
+# Watchdog Wi-Fi 1.6.0
 
 Il pannello **Watchdog Wi-Fi** mostra separatamente servizio radio e connettività locale. Un AP può rispondere `ENABLED` anche quando i client non riescono più a scambiare dati con il gateway. La decisione è locale al container e non dipende da Internet, dal DNS, dal modem o dalla VPN.
 
@@ -8,7 +8,7 @@ Il pannello **Watchdog Wi-Fi** mostra separatamente servizio radio e connettivit
 
 ## Prima configurazione
 
-Per avviare un nuovo impianto in **Solo monitoraggio**, esegui questi comandi nella radice dei sorgenti 1.5.0 prima di avviare Compose. La modalità predefinita senza file è `auto`. Se il file esiste, il comando lascia intatte le impostazioni. Per una migrazione usa la procedura di aggiornamento più avanti.
+Per avviare un nuovo impianto in **Solo monitoraggio**, esegui questi comandi nella radice dei sorgenti 1.6.0 prima di avviare Compose. La modalità predefinita senza file è `auto`. Se il file esiste, il comando lascia intatte le impostazioni. Per una migrazione usa la procedura di aggiornamento più avanti.
 
 ```bash
 sudo install -d -m 700 state/wifi
@@ -48,11 +48,30 @@ Se termina il supervisore, lo script di avvio rilancia soltanto quel processo. L
 
 ## Ripetitori Proxy ARP
 
-Il registro facoltativo contiene fino a 16 MAC unicast. La [dashboard](DASHBOARD.md#ripetitori-proxy-arp) salva la mappa in `state/wifi/repeaters.json` nel bind esistente. Per predisporla prima del primo avvio usa un oggetto JSON come `{"02:00:00:00:00:01":""}`. La stringa vuota seleziona l’unico lease IPv4 valido sul bridge. Un IPv4 esplicito deve risultare da un lease o dalla tabella dei vicini. Un conflitto sull’indirizzo principale, un lease diverso o una FDB incerta escludono la stazione dalle prove. Ogni modifica riapre il periodo di stabilizzazione.
+Il registro facoltativo contiene fino a 16 MAC unicast. La [dashboard](DASHBOARD.md#ripetitori-proxy-arp) salva la mappa in `state/wifi/repeaters.json` nel bind esistente. Per predisporla prima del primo avvio usa un oggetto JSON come `{"02:00:00:00:00:01":""}`. La stringa vuota seleziona l’unico lease IPv4 valido sul bridge. Un IPv4 esplicito deve risultare da un lease o dalla tabella dei vicini. Un conflitto sull’indirizzo principale, un lease diverso o una FDB incerta escludono la stazione dalle prove. Una modifica del registro riapre il periodo di stabilizzazione.
 
-La sonda usa solo l’IPv4 principale. Gli indirizzi secondari e gli IPv6 dietro il proxy non diventano bersagli. Una risposta del ripetitore verifica il collegamento fino a lui. Ogni dispositivo a valle richiede una voce ARP sul MAC del ripetitore e un lease valido e univoco su un altro MAC. Il controllo esclude stazioni dirette, altri ripetitori e associazioni concorrenti. Mostra fino a 64 dettagli per ripetitore nel campione volatile. Il registro storico e l’esportazione delle metriche escludono questi dettagli.
+Il watchdog verifica il solo IPv4 principale e conta al massimo una stazione per ripetitore. Un client a valle, una risposta HTTP o un errore del bridge remoto non possono autorizzare il recupero della radio. Per la stima occorrono una voce ARP sul MAC del ripetitore e un lease univoco di un altro MAC. I file dnsmasq, il bridge e le regole del kernel restano invariati.
 
-Dopo il salvataggio usa **Controlla**. Verifica che il numero di associati resti invariato a parità di stazioni e che il ripetitore risponda ad ARP. Disattiva la funzione cancellando le righe. La 1.4.1 ignora il file separato. Nessuna modifica a dnsmasq, al bridge o alle regole Proxy ARP del kernel.
+### Lettura diretta facoltativa
+
+La dashboard salva i percorsi separatamente in `state/wifi/repeater-api.json`, per esempio `{"02:00:00:00:00:01":"/clients"}`. Il percorso è relativo all’IPv4 principale verificato. Sono ammessi fino a 48 caratteri, porta 80 o 1024–65535. Usa solo API di lettura su una LAN fidata. HTTP è in chiaro e senza autenticazione. Il worker verifica associazione, percorso sul bridge e coppia IP/MAC nella tabella dei vicini. Non segue redirect, non usa proxy e rifiuta URL completi, parametri e credenziali.
+
+Il ripetitore deve restituire HTTP 200 e JSON valido, per esempio
+
+```json
+{
+  "clients": [
+    {"mac": "02:00:00:00:01:01", "ip": "192.0.2.22", "hostname": "sensor", "rssi": -56}
+  ],
+  "bridge": {"ready": true, "forwarding": true, "channel": 1, "tx_fail": 0, "reconnects": 2}
+}
+```
+
+Basta anche un array o un oggetto con `stations`. Solo `mac` è obbligatorio per ogni client associato. Sono accettati anche `mac_address`, `ipv4`, `name` e `signal`. Usa booleani o 0/1 per `connected`, `associated` e `list_ok`. Le liste incomplete, duplicate, non valide o oltre 128 righe fanno scattare la stima. Le associazioni dirette sul router hanno precedenza. Due ripetitori che dichiarano lo stesso MAC ne sospendono l’attribuzione.
+
+Il worker esegue un ciclo ogni 15 secondi circa, fino a quattro richieste contemporanee, con limiti di 2 secondi e 64 KiB per risposta. Il monitoraggio disattivato e la manutenzione sospendono le letture. Dopo 30 secondi il campione scade. Il file volatile `direct.json` contiene solo i dati selezionati, fino a 64 dettagli per ripetitore e 48 passaggi negli ultimi 15 minuti. I passaggi compaiono solo con storico abilitato. L’archivio delle metriche esclude le liste remote.
+
+Dopo il salvataggio confronta **Liste dirette** e il dettaglio dei client con il pannello del ripetitore. Per il rollback, togli il percorso e salva prima di tornare alla 1.5.0, che ignora il file API.
 
 ## Nomi, client e grafici nella dashboard
 
@@ -113,15 +132,15 @@ Una risposta in uscita dal kernel non dimostra l'avvenuta ricezione radio. L'hea
 
 ## Aggiornamento di una copia personalizzata
 
-La preparazione è offline e supporta le basi 1.0, 1.1, 1.3 e 1.4.x. Dalla 1.1 in poi conserva il bind esistente. Aggiorna i due blocchi di gestione del supervisore in `config/entrypoint.sh` lasciando intatte le altre personalizzazioni. Il file delle prenotazioni viene soltanto letto per verificarne l’impronta. Non sovrascrivere l’installazione con il contenuto completo dello ZIP. Per un nuovo impianto usare direttamente i sorgenti 1.5.0 e la [guida](GUIDA.md). Per una copia personalizzata applicare solo i file generati dallo strumento di aggiornamento. Lo strumento richiede Python 3.9 o superiore e si ferma se mancano i punti di integrazione. Non avvia processi di rete.
+La preparazione è offline e supporta le basi 1.0, 1.1, 1.3, 1.4.x e 1.5.0. Dalla 1.1 in poi conserva il bind esistente. Aggiorna i due blocchi di gestione del supervisore in `config/entrypoint.sh` lasciando intatte le altre personalizzazioni. Il file delle prenotazioni viene soltanto letto per verificarne l’impronta. Non sovrascrivere l’installazione con il contenuto completo dello ZIP. Per un nuovo impianto usare direttamente i sorgenti 1.6.0 e la [guida](GUIDA.md). Per una copia personalizzata applicare solo i file generati dallo strumento di aggiornamento. Lo strumento richiede Python 3.9 o superiore e si ferma se mancano i punti di integrazione. Non avvia processi di rete.
 
 ### Preparazione senza interruzioni
 
 Estrarre la release **fuori** dalla directory operativa. Eseguire i comandi seguenti su Linux dalla radice del progetto da aggiornare, con i diritti necessari per leggere i file, sostituendo il percorso della release. Usare una directory di staging nuova e controllare ogni esito prima di proseguire.
 
 ```bash
-release=/percorso/Pi-Dock-Wifi-1.5.0
-stage="$PWD/../wifi-150-stage"
+release=/percorso/Pi-Dock-Wifi-1.6.0
+stage="$PWD/../wifi-160-stage"
 umask 077
 python3 -B "$release/tools/prepare_wifi.py" "$PWD" "$stage"
 sha256sum -c "$stage/before.sha256"
@@ -142,7 +161,7 @@ Disporre di console di recupero. Le modifiche agli script montati potrebbero inf
 
 ```bash
 sudo podman inspect -f '{{.ImageName}}' pi-dock-wifi > "$stage/old-tag"
-sudo podman tag "$(sudo podman inspect -f '{{.Image}}' pi-dock-wifi)" localhost/pi-dock-wifi-rollback:before-150
+sudo podman tag "$(sudo podman inspect -f '{{.Image}}' pi-dock-wifi)" localhost/pi-dock-wifi-rollback:before-160
 sha256sum -c "$stage/before.sha256"
 sudo install -d -m 700 state/wifi
 sudo python3 -B - "$stage/overlay/config/wifi" <<'PY'
@@ -182,8 +201,8 @@ Per fermare immediatamente nuovi interventi scegliere `observe` o `off` e attend
 
 ```bash
 sudo sha256sum -c "$stage/after.sha256"
-sudo podman tag localhost/pi-dock-wifi-rollback:before-150 "$(cat "$stage/old-tag")"
-sudo mv config/wifi "$stage/wifi-150-retired"
+sudo podman tag localhost/pi-dock-wifi-rollback:before-160 "$(cat "$stage/old-tag")"
+sudo mv config/wifi "$stage/wifi-160-retired"
 sudo tar -xf "$stage/previous.tar"
 sudo sha256sum -c "$stage/before.sha256"
 sudo podman compose config >/dev/null

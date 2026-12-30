@@ -72,7 +72,68 @@
     });
     return response(stats);
   }
+  const parent=Object.keys(status.repeater_api)[0];
+  const example=structuredClone(info.devices[parent].repeater);
+  let scenario='live',moved=false;
+  function refreshRepeaters(){
+    const direct=status.repeater_api[parent]==='/clients';
+    const roam=direct&&scenario==='roam';
+    const child=example.children[1],iface=interfaces[1],r=status.radios[iface];
+    if(roam!==moved){
+      if(roam){
+        const c={...child,age:900,rx_live:.32,tx_live:.18,ip_source:'lease',ip_confirmed:true};
+        stats.clients[iface].push(c);r.clients.push(child.mac);
+        info.devices[child.mac]={iface,ip:child.ip,status:'active',age:900,signal:child.rssi,last_arp:now()};
+      }else{
+        stats.clients[iface]=stats.clients[iface].filter(c=>c.mac!==child.mac);
+        r.clients=r.clients.filter(m=>m!==child.mac);delete info.devices[child.mac];
+      }
+      if(info.days)info.events.unshift({kind:'roam',severity:'info',mac:child.mac,origin:roam?parent:iface,
+        iface:roam?iface:parent,at:now(),relay:true});
+      const n=r.clients.length;
+      stats.wifi[iface].info.client_count=info.radios[iface].count=n;
+      r.associated=r.verifiable=r.reachable=r.arp=r.ipv4=n;moved=roam;
+    }
+    for(const radio of Object.values(status.radios)){
+      radio.repeaters=radio.direct=radio.downstream=0;
+      for(const mac of radio.clients){
+        const device=info.devices[mac];
+        delete device.repeater;
+        if(!Object.hasOwn(status.config.repeaters,mac))continue;
+        const ip=stats.clients[radio.iface].find(x=>x.mac===mac)?.ip;
+        if(status.config.repeaters[mac]&&status.config.repeaters[mac]!==ip)continue;
+        device.ip=ip;
+        let group={children:[],uncertain:0};
+        if(mac===parent&&direct&&scenario!=='offline'){
+          group=structuredClone(example);
+          if(roam)group.children.pop();
+          if(scenario==='empty')group.children=[];
+          group.at=now()-(now()-start)%15;
+          for(const [i,c] of group.children.entries())c.rssi+=Math.round(4*Math.sin(group.at/15+i));
+          radio.direct++;
+        }else{
+          if(mac===parent)group.children=[{...example.children[0],rssi:null,stale:true}];
+          if(status.repeater_api[mac])Object.assign(group,{source:'estimate',error:'timeout'});
+        }
+        group.count=group.children.length;
+        device.repeater=group;radio.repeaters++;radio.downstream+=group.count;
+      }
+    }
+  }
+  window.addEventListener('DOMContentLoaded',()=>{
+    const label=document.createElement('label'),select=document.createElement('select');
+    label.textContent=t('Demo · Repeater','Demo · Ripetitore');select.id='demoRepeater';
+    for(const [value,title] of [['live',t('Live list','Lista diretta')],['empty',t('Empty list','Lista vuota')],
+      ['offline',t('API offline','API non disponibile')],['roam',t('Roaming to router','Roaming verso il router')]]){
+      select.add(new Option(title,value));
+    }
+    select.onchange=()=>{
+      scenario=select.value;refreshRepeaters();window.dispatchEvent(new Event('pdw:refresh'));
+    };
+    label.append(select);document.getElementById('wifiWatch').prepend(label);
+  });
   function wifi(url,data){
+    refreshRepeaters();
     status.at=info.at=now();
     if(data.action==='alias'||data.action==='retention'){
       if(data.action==='alias' && rows.some(c=>c.mac===data.mac)){
@@ -87,20 +148,9 @@
     if(url.searchParams.get('view')==='insights')return response(info);
     if(data.action==='repeaters'){
       status.config.repeaters=data.repeaters;
-      for(const radio of Object.values(status.radios)){
-        radio.repeaters=radio.downstream=0;
-        for(const mac of radio.clients){
-          const sample=info.devices[mac];
-          if(sample.repeater&&!sample.demoGroup)sample.demoGroup=sample.repeater;
-          delete sample.repeater;
-          if(!Object.hasOwn(data.repeaters,mac))continue;
-          const ip=stats.clients[radio.iface].find(x=>x.mac===mac)?.ip;
-          if(data.repeaters[mac]&&data.repeaters[mac]!==ip)continue;
-          sample.ip=ip;
-          sample.repeater=sample.demoGroup||{children:[],count:0,uncertain:0};
-          radio.repeaters++;radio.downstream+=sample.repeater.count;
-        }
-      }
+      status.repeater_api=data.api||{};
+      refreshRepeaters();
+      window.dispatchEvent(new Event('pdw:refresh'));
       return response({saved:true});
     }
     if(data.action==='settings'){

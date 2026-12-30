@@ -1,6 +1,6 @@
 [← README](../../README.md) · [Installazione](GUIDA.md) · [Watchdog](WATCHDOG.md) · [English](../en/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.5.0
+# Dashboard · Pi-Dock-Wifi 1.6.0
 
 Le schermate usano due radio e sette dispositivi simulati. Il dominio, gli indirizzi della rete di esempio, gli alias e le misure sono fittizi. Apri le immagini per leggere i dettagli.
 
@@ -31,16 +31,23 @@ Gli alias vengono salvati in `state/wifi/display.json`. Continua a gestire nomi 
 
 ## Ripetitori Proxy ARP
 
-Apri **Watchdog Wi-Fi → Ripetitori**. Inserisci il MAC che il router vede associato alla radio, uno per riga. Il primo esempio segue il lease DHCP. Il secondo specifica l’IPv4 principale.
+Apri **Watchdog Wi-Fi → Ripetitori**. Copia il MAC della stazione che vedi sul router. Inserisci una riga per ripetitore. Puoi seguire il lease DHCP, fissare l’IPv4 principale e indicare un percorso HTTP di sola lettura. Sostituisci questi esempi con i valori locali.
 
 ```text
-02:00:00:00:00:01
-02:00:00:00:00:02 192.0.2.10
+02:00:00:00:00:01 /clients
+02:00:00:00:00:02 192.0.2.10 :8080/api/stations
+02:00:00:00:00:03
 ```
 
-Sostituisci i dati di esempio con quelli della tua rete. Salva e attendi un campione completo. Apri il nome del ripetitore nella lista dei client per vedere nomi DHCP disponibili, indirizzi e voci **In cache**. La ricerca di un dispositivo a valle mostra la riga del ripetitore. Gli indirizzi senza una corrispondenza sicura compaiono solo nel conteggio **Indirizzi non verificati**.
+Salva, attendi il prossimo campione ed espandi il ripetitore nell’elenco dei client. La ricerca per nome, MAC o IPv4 mostra la riga del ripetitore.
 
-Il numero di client è una stima. Dipende dai lease attivi e dalle voci ARP presenti sul bridge al momento del campionamento. Un dispositivo silenzioso può sparire e uno disconnesso può restare in cache. Lo stato di raggiungibilità e il tempo ARP riguardano il ripetitore. Per rimuoverlo cancella la riga e salva. [Criteri di verifica](WATCHDOG.md#ripetitori-proxy-arp).
+- **Associati al ripetitore** mostra l’ora della lettura e i MAC dichiarati dalla sua API. Il segnale in dBm è misurato dal ripetitore. Il pannello completa i nomi e gli IP con i lease univoci e lascia in attesa gli indirizzi in conflitto. Se disponibili, trovi anche canale, inoltro, errori TX e riconnessioni del bridge.
+- **Nessun client associato** indica una risposta valida e vuota, anche se il bridge conserva indirizzi in cache.
+- **Stima ARP e DHCP** si usa per la terza riga e quando la lettura diretta fallisce o scade. Può includere dispositivi disconnessi o tralasciare quelli silenziosi. Il pannello segnala il motivo del ripiego.
+
+Un client che passa sul router compare una sola volta. Gli eventi di roaming richiedono due osservazioni recenti dello stesso MAC. La raggiungibilità ARP riguarda sempre il ripetitore. Per tornare alla stima cancella il percorso, per rimuovere un ripetitore cancella la riga. [Formato JSON e criteri di verifica](WATCHDOG.md#ripetitori-proxy-arp).
+
+Nella [demo](https://citroale90.github.io/pi-dock-wifi/) scegli **Demo · Ripetitore** nel watchdog per provare lista diretta, lista vuota, API non disponibile e roaming verso il router. Tutti i dati sono simulati.
 
 ## Controllare una radio
 

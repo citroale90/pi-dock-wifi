@@ -88,11 +88,15 @@ esac
         folder = self.root / "config/wifi"
         folder.mkdir()
         (folder / "storage.py").write_text("# previous registry-free version")
-        for image in ("pi-dock-wifi:1.4.1", "local/custom:stable"):
+        for image in (
+            "pi-dock-wifi:1.4.1",
+            "pi-dock-wifi:1.5.0",
+            "local/custom:stable",
+        ):
             compose = (
                 (ROOT / "docker-compose.yml")
                 .read_text()
-                .replace("pi-dock-wifi:1.5.0", image)
+                .replace("pi-dock-wifi:1.6.0", image)
             )
             (self.root / "docker-compose.yml").write_text(compose)
             files = prepare_wifi.overlay(self.root)
@@ -103,7 +107,7 @@ esac
             if image.startswith("local/"):
                 self.assertNotIn("docker-compose.yml", files)
             else:
-                self.assertIn("image: pi-dock-wifi:1.5.0", files["docker-compose.yml"])
+                self.assertIn("image: pi-dock-wifi:1.6.0", files["docker-compose.yml"])
             self.assertNotIn("config/dhcp/dnsmasq.conf", files)
 
     def test_reject_second_application(self):

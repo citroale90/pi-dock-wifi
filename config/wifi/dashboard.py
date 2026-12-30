@@ -3,6 +3,7 @@
 import json
 import os
 import insights
+import repeater
 import secrets
 import sys
 import time
@@ -24,7 +25,15 @@ def api(store, method, data=None):
                 <= int(time.time()) - view.get("at", 0)
                 <= max(105, cfg["interval"] * 2 + 30)
             )
-        return dict(status, config=cfg, stale=stale, busy=store.request.exists())
+        if not stale:
+            repeater.totals(store, cfg, int(time.time()), status.get("radios", {}))
+        return dict(
+            status,
+            config=cfg,
+            repeater_api=repeater.sources(store, cfg.get("repeaters", {})),
+            stale=stale,
+            busy=store.request.exists(),
+        )
     if method != "POST" or not isinstance(data, dict):
         raise ValueError("method")
     with lock(store.mutex):
@@ -40,7 +49,12 @@ def api(store, method, data=None):
         if action == "repeaters":
             if data.get("previous") != cfg.get("repeaters", {}):
                 raise BlockingIOError
-            atomic(store.repeaters, validate_repeaters(data["repeaters"]))
+            repeater.save(
+                store,
+                cfg.get("repeaters", {}),
+                validate_repeaters(data["repeaters"]),
+                data,
+            )
             return {"saved": True}
         if action == "settings":
             if data.get("previous") != cfg:

@@ -7,6 +7,7 @@ import unicodedata
 from pathlib import Path
 
 import radio
+import repeater
 from storage import MAC, atomic, read
 
 MAX_SEEN = 512
@@ -314,6 +315,12 @@ def report(store, window, now):
     if stale:
         data = dict(data, devices={}, radios={})
     result = filtered(data, options["days"], now)
+    if not stale:
+        moves = repeater.decorate(store, cfg, now, data.get("devices", {}))
+        if moves and options["days"]:
+            result["events"] = sorted(moves + result["events"], key=lambda e: -e["at"])[
+                :MAX_EVENTS
+            ]
     # One point per display interval at most. Do not mix decimal zero and missing.
     for key, points in result["series"].items():
         bins = {

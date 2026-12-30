@@ -259,7 +259,7 @@ Every three minutes or so, a stable router logs two independent messages: `[OK] 
 
 ## Updates and shutdown
 
-To upgrade a configured router from 1.0, 1.1, 1.3 or 1.4.x to **1.5.0**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
+To upgrade a configured router from 1.0, 1.1, 1.3, 1.4.x or 1.5.0 to **1.6.0**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
 
 ```sh
 # Official Pi-hole image: the tag remains the one declared in Compose.

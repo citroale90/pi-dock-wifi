@@ -1,5 +1,17 @@
 # Pi-Dock-Wifi
 
+## 1.6.0 · 2026-12-30
+
+### Italiano
+
+- [Ripetitori](docs/it/DASHBOARD.md#ripetitori-proxy-arp) con lista diretta, RSSI, stato del bridge e passaggi tra router e ripetitore. La demo simula quattro scenari.
+- L’[API JSON locale](docs/it/WATCHDOG.md#ripetitori-proxy-arp) è facoltativa. Una risposta vuota azzera il conteggio. Se la lettura manca o scade, il pannello indica la stima ARP e DHCP. Il watchdog continua a verificare solo il ripetitore.
+
+### English
+
+- [Repeaters](docs/en/DASHBOARD.md#proxy-arp-repeaters) now show direct associations, RSSI, bridge status and moves between the router and a repeater. The demo simulates four scenarios.
+- The [local JSON endpoint](docs/en/WATCHDOG.md#proxy-arp-repeaters) is optional. A valid empty list clears the count. Failed or expired queries fall back to a labelled ARP and DHCP estimate. The watchdog still probes only the repeater.
+
 ## 1.5.0 · 2026-12-30
 
 ### Italiano

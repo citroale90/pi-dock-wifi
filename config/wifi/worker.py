@@ -11,6 +11,7 @@ from pathlib import Path
 import insights
 import policy
 import radio
+import repeater
 from storage import IFACE, Store, atomic, lock, read
 
 HEALTH = Path("/var/lock/healthcheck.lock")
@@ -96,6 +97,7 @@ class Worker:
         self.views = {}
         self.reported = {}
         self.insights = insights.Recorder(store)
+        self.observer = repeater.Observer(store)
         self.last_beat = -10
         self.retry_poll = 0
         self.decision = {}
@@ -325,6 +327,8 @@ class Worker:
                 self.cfg["interval"],
                 self.maintenance,
             )
+            if self.cfg.get("repeaters"):
+                self.observer.snapshot(radios)
         if targets:
             self.publish()
         for name, clients in targets.items():
@@ -807,6 +811,7 @@ class Worker:
             if cfg != self.cfg or marker.exists() or rev != self.revision:
                 self.cancel_retries()
                 self.cfg, self.revision = cfg, rev
+                self.observer.recent = None
                 marker.unlink(missing_ok=True)
                 self.started = time.monotonic()
                 self.detector = policy.Detector()
@@ -849,6 +854,12 @@ class Worker:
                 due = time.monotonic() + self.cfg["interval"]
                 self.scan()
                 due = max(due, time.monotonic() + 1)
+            if (
+                not self.maintenance
+                and not self.stop.is_set()
+                and self.cfg.get("repeaters")
+            ):
+                self.observer.tick(self.cfg)
             self.stop.wait(1)
         if self.insights.last:
             self.insights.flush(self.insights.last_wall, force=True)
