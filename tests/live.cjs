@@ -32,7 +32,13 @@ process.chdir(path.join(__dirname,'..'));
  for(const position of [2,1]){
   const up=stations.locator('button').first();
   if(position===2) await up.press('Enter');
-  else await up.click();
+  else {
+    // The first keyboard action reinserts the focused row. Wait for the
+    // browser to lay out its new hit target before switching to the mouse.
+    await up.scrollIntoViewIfNeeded();
+    assert.ok(await up.evaluate(e=>document.activeElement===e));
+    await up.click();
+  }
   await o.locator('li[data-key="stations"]:nth-child('+position+')').waitFor();
  }
  assert.equal(await o.locator('li').first().getAttribute('data-key'),'stations');

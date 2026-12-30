@@ -7,7 +7,7 @@
   const labels = {
     HEALTHY:t('Regolare','Healthy'), SUSPECT:t('Sospetta','Suspect'),
     DEGRADED:t('Degradata','Degraded'), BLOCKED:t('Blocco confermato','Confirmed stall'),
-    UNKNOWN:t('Dati insufficienti','Insufficient data'), FAILED:t('Intervento sospeso','Action suspended'),
+    UNKNOWN:t('Dati insufficienti','Insufficient data'), FAILED:t('Recupero fallito','Recovery failed'),
     RECOVERING:t('Recupero in corso','Recovering'), COOLDOWN:t('In attesa','Cooldown'),
     responses:t('Risposte locali ricevute','Local replies received'),
     mixed:t('Altri client rispondono','Other clients reply'),
@@ -25,6 +25,7 @@
     observe:t('Solo monitoraggio','Monitor only'), auto:t('Recupero automatico','Automatic recovery'),
     off:t('Disattivato','Off'), manual:t('Manuale','Manual'), interrupted:t('Interrotto','Interrupted'),
     pending:t('In corso','In progress'), restored:t('Ripristino verificato','Verified recovery'),
+    reenable:t('Nuovo tentativo di sola riattivazione','Retrying enable only'),
     enable_failed:t('Riattivazione fallita','Enable failed'), disable_failed:t('Disattivazione fallita','Disable failed'),
     unverified:t('Ripristino non verificato','Recovery unverified'), rejected:t('Operazione rifiutata','Request rejected'),
     timeout:'Timeout', checked:t('Controllo terminato','Check complete'), responding:t('Il client risponde','Client responded'),
@@ -149,7 +150,14 @@
     row('hostapd · '+(r.bridge||'—'),r.state+' · '+(r.up&&r.forward?'UP':'—'));
     row('ARP / ND',paused||s.stale?'—':r.arp+' / '+r.nd);
     row(t('Ultimo controllo','Last check'),fmt(r.at));
-    row(t('Ultima anomalia','Last anomaly'),fmt(r.last_anomaly));
+    const why=r.last_anomaly_reason?' · '+msg(r.last_anomaly_reason):'';
+    row(t('Ultima anomalia','Last anomaly'),fmt(r.last_anomaly)+why);
+    if(!paused&&!s.stale){
+      if(r.incomplete_checks>1)row(t('Letture incomplete di fila','Consecutive incomplete checks'),r.incomplete_checks);
+      if(r.ambiguous)row(t('IPv4 ambigui esclusi','Ambiguous IPv4 excluded'),r.ambiguous);
+      if(r.missing_references?.length)row(t('Riferimenti senza risposta','Unanswered references'),
+        r.missing_references.join(' · '));
+    }
     row(t('Recuperi totali','Total recoveries'),r.total);
     row(t('Ultimo intervento','Last recovery'),fmt(r.last_recovery));
     if(r.total)row(msg(r.last_reason),msg(r.result));
@@ -169,6 +177,9 @@
       if(r.manual)row(t('Tipo di controllo','Check type'),msg('manual'));
     }
     const note=el('p',paused?msg('off'):s.stale?msg('unavailable'):[msg(r.reason),r.inhibit&&msg(r.inhibit)].filter(Boolean).join(' · '));
+    if(phase==='FAILED'&&r.reason==='enable_failed'&&r.inhibit!=='reenable'){
+      note.textContent+=' · '+t('Verifica la radio localmente','Check the radio locally');
+    }
     const check=button(t('Controlla','Check'),()=>send({action:'check',iface:r.iface}));
     const cycle=button(t('Recupera…','Recover…'),()=>confirmRecovery(r));
     check.disabled=s.stale||s.busy||r.phase==='RECOVERING'||s.config.mode==='off';

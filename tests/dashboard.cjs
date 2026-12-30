@@ -13,7 +13,9 @@ const radio={iface:'garden',freq:2412,phase:'HEALTHY',state:'ENABLED',up:true,fo
   total:0,cooldown:0,clients:['02:aa:00:00:00:01','02:aa:00:00:00:02'],inhibit:''};
 const data={config:{mode:'auto',interval:30,minimum:2,failures:3,grace:120,cooldown:900,hourly:2,
   references:[],log_kib:512,backups:3},history:[{iface:'office',at:time-2000,duration:20,returned:2,
-  result:'restored',reason:'arp_pattern'}],radios:{garden:radio,office:{...radio,iface:'office',freq:5180,
+  result:'restored',reason:'arp_pattern'}],radios:{garden:{...radio,
+  phase:'SUSPECT',reason:'reference',ambiguous:1,missing_references:[radio.clients[0]],
+  last_anomaly:time-3,last_anomaly_reason:'inventory'},office:{...radio,iface:'office',freq:5180,
   phase:'DEGRADED',reason:'arp_pattern',associated:5,verifiable:2,reachable:0,arp:0,nd:0,
   last_anomaly:time-3,last_recovery:time-2000,total:1,last_reason:'arp_pattern',result:'restored'}}};
 (async()=>{
@@ -47,6 +49,12 @@ for(const [lang,html] of [['it',it],['en',read('i18n/en/index.html')]]){
   const ui=page.locator('#wifiWatch');
   await ui.locator('article').first().waitFor({timeout:4000});
   assert.equal(await ui.locator('article').count(),2);
+  const card=await ui.locator('article').first().innerText();
+  for(const label of [radio.clients[0], ...(lang==='it'
+    ? ['IPv4 ambigui esclusi','Associazioni incomplete','Riferimenti senza risposta']
+    : ['Ambiguous IPv4 excluded','Incomplete associations','Unanswered references'])]){
+    assert.ok(card.toLowerCase().includes(label.toLowerCase()),label);
+  }
   for(const width of [320,390,663,768,1024,1440]){
     await page.setViewportSize({width,height:970});
     for(const theme of ['light','dark']){

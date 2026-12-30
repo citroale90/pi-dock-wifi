@@ -94,6 +94,20 @@ def with_languages(root, files):
     return files
 
 
+def supervised(entry):
+    """Update just the two lifecycle blocks, preserving site-specific hooks."""
+    template = (ROOT / "config/entrypoint.sh").read_text()
+
+    def block(start, end):
+        offset = template.index(start)
+        return template[offset : template.index(end, offset) + len(end)]
+
+    start = block("    # PID 1 waits for the Wi-Fi supervisor", "\n    done")
+    stop = block('    if [[ -n "${WIFI_GUARD_PID:-}" ]]; then', "\n    fi")
+    wait = '    [[ -z "${WIFI_GUARD_PID:-}" ]] || wait "$WIFI_GUARD_PID" 2>/dev/null || true'
+    return edit(edit(entry, START, start), wait, stop)
+
+
 def overlay(root):
     result = {}
 
@@ -211,12 +225,24 @@ def overlay(root):
             raise ValueError("Check local dependencies before merging: " + anchor)
     if docker.count("/tmp/hostapd_ctl.lock") < 2:
         raise ValueError("Missing shared Wi-Fi lock")
-    if (
-        "$cookie_pdw_language" in docker
-        or "language.js language.css wifi-watch.js" in docker
-    ):
-        raise ValueError("Language selector already installed")
     if "wifi-watch.js" in docker:
+        result["config/entrypoint.sh"] = supervised(get("config/entrypoint.sh"))
+        if "language.js language.css wifi-watch.js" in docker:
+            compose = get("docker-compose.yml")
+            if (
+                not docker.endswith(IMAGE)
+                or MOUNT not in compose
+                or "|wifi)" not in docker
+            ):
+                raise ValueError("Check custom 1.4 image or Wi-Fi mount")
+            updated = compose.replace(
+                "image: pi-dock-wifi:1.4.0\n", "image: pi-dock-wifi:1.4.1\n"
+            )
+            if updated != compose:
+                result["docker-compose.yml"] = updated
+            return result
+        if "$cookie_pdw_language" in docker:
+            raise ValueError("Partial language selector installation")
         if (
             MOUNT not in get("docker-compose.yml")
             or "wifi/supervise.sh" not in get("config/entrypoint.sh")
@@ -234,7 +260,7 @@ def overlay(root):
                 result["i18n/en/index.html"] = get("i18n/en/index.html")
             compose = get("docker-compose.yml")
             newer = compose.replace(
-                "image: pi-dock-wifi:1.3.0\n", "image: pi-dock-wifi:1.4.0\n"
+                "image: pi-dock-wifi:1.3.0\n", "image: pi-dock-wifi:1.4.1\n"
             )
             if newer != compose:
                 result["docker-compose.yml"] = newer
@@ -246,7 +272,7 @@ def overlay(root):
             result["i18n/en/index.html"] = html(get("i18n/en/index.html"))
         compose = get("docker-compose.yml")
         updated = compose.replace(
-            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.4.0\n"
+            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.4.1\n"
         )
         if updated != compose:
             result["docker-compose.yml"] = updated
@@ -272,6 +298,7 @@ def overlay(root):
         kill
         + '\n    [[ -z "${WIFI_GUARD_PID:-}" ]] || wait "$WIFI_GUARD_PID" 2>/dev/null || true',
     )
+    result["config/entrypoint.sh"] = supervised(result["config/entrypoint.sh"])
     h = get("config/healthcheck.sh")
     if "flock -n 210" not in h or "/var/lock/healthcheck.lock" not in h:
         raise ValueError("Missing shared health lock")
@@ -299,7 +326,7 @@ def overlay(root):
     mount = "    - ./state/uplink:/var/lib/pi-dock-wifi/uplink"
     compose = edit(compose, mount, mount + "\n" + MOUNT)
     result["docker-compose.yml"] = compose.replace(
-        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.4.0\n"
+        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.4.1\n"
     )
     return with_languages(root, result)
 

@@ -211,6 +211,7 @@ def resolve(rows, leases, local, fdb, ports, clients):
             v6=None,
             source=None,
             source6=None,
+            ambiguous=False,
             origin="",
             neighbor6="",
             fdb=sorted(x for x in learned[addr] if x)[:3],
@@ -227,6 +228,7 @@ def resolve(rows, leases, local, fdb, ports, clients):
         ipv4 = [ip for ip in items if ":" not in ip]
         # An IPv4 conflict invalidates this client, including for automatic quorum.
         if len(ipv4) > 1 or any(len(claims[ip]) != 1 for ip in ipv4):
+            c["ambiguous"] = True
             continue
         if ipv4:
             ip = ipv4[0]

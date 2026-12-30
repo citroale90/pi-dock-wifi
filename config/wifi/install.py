@@ -29,6 +29,11 @@ def enrich(source):
              tx_bytes:($row[3]|tonumber? // null),age:($row[4]|tonumber? // null)}""",
         ),
     ]
+    # Also support older or customized collectors that only know the direct layout.
+    source = source.replace(
+        'for file in "$phy"/hwmon*/temp1_input; do',
+        'for file in "$phy"/hwmon*/temp1_input "$phy"/hwmon/hwmon*/temp1_input; do',
+    )
     for before, after in edits:
         if source.count(before) != 1:
             raise ValueError("Unrecognized stats collector: " + before)

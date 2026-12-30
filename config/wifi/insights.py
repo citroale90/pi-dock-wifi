@@ -112,11 +112,13 @@ def environment(r):
     except (radio.Error, OSError):
         data = {}
     phy = radio.NET / r["iface"] / "phy80211"
-    for path in phy.glob("hwmon/hwmon*/temp1_input"):
-        value = temperature(path)
-        if value is not None:
-            data["temperature"] = value
-            break
+    # Both sysfs layouts exist. Never borrow a temperature from another PHY.
+    for parent in (phy, phy / "hwmon"):
+        for path in sorted(parent.glob("hwmon*/temp1_input")):
+            value = temperature(path)
+            if value is not None:
+                data["temperature"] = value
+                return data
     return data
 
 
@@ -207,6 +209,8 @@ def snapshot(r, previous, seconds, old_clients, known, now):
             if c.get("sleep")
             else "active"
             if c.get("arp") or c.get("nd") or c.get("ping")
+            else "ambiguous"
+            if c.get("ambiguous")
             else "idle"
             if (c.get("idle") or 0) > 15000
             else "unanswered"

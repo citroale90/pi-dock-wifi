@@ -18,6 +18,7 @@ window.wifiDetails=(()=>{
     count:[t('Associati','Associated'),''],cpu:['CPU',' %'],ram:['RAM',' %'],board:['SoC',' °C']
   };
   const states={active:t('Risponde','Responding'),sleep:t('Risparmio energetico','Power saving'),
+    ambiguous:t('Più corrispondenze IPv4 · escluso dal recupero','Ambiguous IPv4 mapping · excluded from recovery'),
     idle:t('Inattivo','Idle'),unanswered:t('Senza risposta','No reply'),unverified:t('Da verificare','Unverified')};
   const kinds={join:t('Connessione','Joined'),leave:t('Disconnessione','Left'),roam:'Roaming',
     start:t('Avvio recupero','Recovery started'),finish:t('Fine recupero','Recovery finished'),

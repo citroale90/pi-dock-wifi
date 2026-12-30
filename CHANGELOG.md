@@ -1,5 +1,19 @@
 # Pi-Dock-Wifi
 
+## 1.4.1 · 2026-12-30
+
+### Italiano
+
+- Il [watchdog](docs/it/WATCHDOG.md#se-la-riattivazione-fallisce) verifica di nuovo le altre radio prima di intervenire. In caso di riattivazione fallita può ritentare il solo `enable` due volte entro cinque minuti. L’esito richiede conferma ARP.
+- Lo script di avvio ripristina il supervisore se termina inaspettatamente. Aggiornare anche `config/entrypoint.sh` durante la migrazione.
+- La dashboard indica riferimenti silenziosi, IPv4 ambigui, letture incomplete e causa dell’ultima anomalia. Lo storico riconosce entrambi i percorsi dei sensori di temperatura per radio.
+
+### English
+
+- The [watchdog](docs/en/WATCHDOG.md#if-enable-fails) rechecks other APs before intervening. After a failed reactivation it can retry `enable` alone twice within five minutes. Recovery requires ARP confirmation.
+- The entrypoint restarts the supervisor after unexpected exits. Include the mounted `config/entrypoint.sh` when upgrading.
+- The dashboard shows unanswered references, ambiguous IPv4 mappings, incomplete readings and the last anomaly reason. Temperature history supports both sensor layouts per radio.
+
 ## 1.4.0 · 2026-12-29
 
 ### Italiano

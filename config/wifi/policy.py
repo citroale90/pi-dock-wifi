@@ -90,6 +90,17 @@ class Detector:
         votes = {}
         shared = set()
         info = metrics(r)
+        # A reference warning is independent of the radio-wide failure quorum.
+        info["missing_references"] = sorted(
+            addr
+            for addr, c in r["clients"].items()
+            if r["valid"]
+            and addr in cfg["references"]
+            and c.get("sent")
+            and not c.get("sleep")
+            and not responded(c)
+        )
+        info["ambiguous"] = sum(bool(c.get("ambiguous")) for c in r["clients"].values())
         ips = Counter(c.get("ip") for c in r["clients"].values())
         for addr, c in r["clients"].items():
             old = before.get(addr)
@@ -135,12 +146,11 @@ class Detector:
         elif info["reachable"]:
             if shared:
                 state, reason = "SUSPECT", "mixed"
+            elif info["missing_references"]:
+                state, reason = "SUSPECT", "reference"
         elif not shared:
             state, reason = "UNKNOWN", "unproven"
-            if any(
-                c.get("sent") and c["mac"] in cfg["references"]
-                for c in r["clients"].values()
-            ):
+            if info["missing_references"]:
                 state, reason = "SUSPECT", "reference"
         else:
             state, reason = "SUSPECT", "insufficient"
@@ -168,13 +178,19 @@ class Detector:
 
 def common_fault(name, views):
     for other, v in views.items():
-        if other == name or v["state"] == "DISABLED":
+        if other == name:
+            continue
+        # A voluntarily disabled AP is neutral. Our own unresolved failure is not.
+        if v["phase"] == "FAILED" or v.get("inhibit") == "reenable":
+            return True
+        if v["state"] == "DISABLED":
             continue
         if (
             v["state"] != "ENABLED"
+            or not v.get("complete", True)
             or not v["forward"]
             or not v["up"]
-            or v["phase"] in ("DEGRADED", "BLOCKED", "RECOVERING", "FAILED")
+            or v["phase"] in ("DEGRADED", "BLOCKED", "RECOVERING")
             or (not v["reachable"] and v["associated"] and v["phase"] != "HEALTHY")
         ):
             return True

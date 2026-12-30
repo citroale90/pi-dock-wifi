@@ -11,7 +11,7 @@
 
 [**Demo interattiva**](https://citroale90.github.io/pi-dock-wifi/) · La demo si apre in inglese. Scegli **IT** accanto al tema per passare all’italiano. Dati e comandi sono simulati nel browser. Ricarica per azzerare le prove.
 
-**[Novità della 1.4.0](CHANGELOG.md)** · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata)
+**[Novità della 1.4.1](CHANGELOG.md)** · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata)
 
 **Un router Raspberry Pi 5 con configurazioni aperte e controllo diretto della rete.** Due radio Wi-Fi, DHCP/DNS, filtraggio Pi-hole e terminale SSH, gestiti con Compose su Podman rootful o Docker.
 

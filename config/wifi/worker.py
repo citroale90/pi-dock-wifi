@@ -1,5 +1,7 @@
 """One worker for all managed APs. Only CLI mutations are disable / enable."""
 
+import hashlib
+import json
 import os
 import signal
 import threading
@@ -15,6 +17,11 @@ HEALTH = Path("/var/lock/healthcheck.lock")
 CONTROL = Path(os.environ.get("HOSTAPD_LOCK_FILE", "/tmp/hostapd_ctl.lock"))
 START = Path("/tmp/startup_complete")
 WPS = Path(os.environ.get("WPS_STATE_DIR") or "/run/pi-dock-wifi/wps")
+
+
+# Continuations of one confirmed DISABLE, never new radio cycles.
+RETRY_DELAYS = (30, 90)
+RETRY_WINDOW = 300
 
 
 def timestamp():
@@ -90,6 +97,7 @@ class Worker:
         self.reported = {}
         self.insights = insights.Recorder(store)
         self.last_beat = -10
+        self.retry_poll = 0
         self.decision = {}
         self.started = time.monotonic()
         self.revision = revision()
@@ -149,7 +157,7 @@ class Worker:
                 brief(name, "mode=%s state=%s maintenance=%d" % state)
         self.reported = current
 
-    def guard(self):
+    def guard(self, continuing=False):
         if (
             self.stop.is_set()
             or not START.exists()
@@ -166,13 +174,15 @@ class Worker:
             return "changed"
         if revision() != self.revision or self.s.config() != self.cfg:
             return "changed"
-        if time.monotonic() - self.started < self.cfg["grace"]:
+        if not continuing and time.monotonic() - self.started < self.cfg["grace"]:
             return "startup"
         if any(timestamp() - p.stat().st_mtime < 130 for p in WPS.glob("*.started")):
             return "wps"
         return ""
 
     def limit(self, name):
+        if self.data.get(name, {}).get("retry"):
+            return "reenable"
         return policy.gate(
             self.data.get(name, {}), self.cfg, timestamp(), time.monotonic(), self.boot
         )
@@ -183,6 +193,8 @@ class Worker:
             total=row.get("total", 0),
             last_recovery=row.get("last_recovery"),
             last_anomaly=row.get("last_anomaly"),
+            last_anomaly_reason=row.get("last_anomaly_reason"),
+            last_incomplete=row.get("last_incomplete"),
             last_reason=row.get("reason"),
             result=row.get("result"),
             cooldown=policy.remaining(
@@ -194,24 +206,43 @@ class Worker:
     def transition(self, name, r, view):
         row = self.data.setdefault(name, dict(attempts=[]))
         changed = False
+        if view["reason"] == "inventory":
+            view["incomplete_checks"] = (
+                self.views.get(name, {}).get("incomplete_checks", 0) + 1
+            )
+        if row.get("failed_token"):
+            if row["failed_token"] != self.token or r["valid"]:
+                row.pop("failed_token")
+                changed = True
+            else:
+                view.update(phase="FAILED", reason="enable_failed")
         if row.get("cooling") and not self.details(name)["cooldown"]:
             row["cooling"] = False
             self.log(name, "cooldown_end")
             changed = True
-        if view["phase"] in ("SUSPECT", "DEGRADED", "BLOCKED") or not r["valid"]:
+        if (
+            view["phase"] in ("SUSPECT", "DEGRADED", "BLOCKED")
+            or view["reason"] == "inventory"
+            or not r["valid"]
+        ):
             if (
                 self.views.get(name, {}).get("reason") != view["reason"]
                 or timestamp() - row.get("last_anomaly", 0) > 900
             ):
                 row["last_anomaly"] = timestamp()
+                row["last_anomaly_reason"] = view["reason"]
+                if view["reason"] == "inventory":
+                    row["last_incomplete"] = row["last_anomaly"]
                 self.log(name, "anomaly", reason=view["reason"], pairs=view["pairs"])
                 changed = True
         if changed:
             self.s.save(self.data)
-        if r["valid"]:
+        if r["valid"] or not row.get("retry"):
             (self.s.run / ("hold-" + name)).unlink(missing_ok=True)
 
     def scan(self, manual=None):
+        if not manual:
+            self.continue_recovery()
         radios = radio.inventory()
         if manual and manual not in radios:
             return
@@ -325,16 +356,18 @@ class Worker:
         if any(
             x["state"] not in ("DISABLED", "ENABLED")
             or (x["state"] == "ENABLED" and not x["valid"])
+            or (
+                not manual
+                and x["state"] == "ENABLED"
+                and (
+                    not x.get("inventory_complete", True)
+                    or x["count"] != len(x["clients"])
+                )
+            )
             for x in radios.values()
         ):
             raise radio.Error("shared")
-        wps = radio.cli(name, "wps_get_status")
-        if not any(
-            line
-            in ("PBC Status: Disabled", "PBC Status: Timed-out", "PBC Status: Timeout")
-            for line in wps.splitlines()
-        ):
-            raise radio.Error("wps")
+        self.check_wps(name)
         for addr in targets:
             c = r["clients"].get(addr)
             old = previous["clients"].get(addr)
@@ -355,9 +388,15 @@ class Worker:
         if not manual and any(policy.responded(c) for c in r["clients"].values()):
             raise radio.Error("responding")
         # Race with roaming: a healthy client may have joined during the last probes.
+        if not manual:
+            radios = radio.inventory()
+            if set(radios) != set(self.views):
+                raise radio.Error("changed")
+            self.check_siblings(name, radios)
         latest = radio.read_radio(name)
         if (
             not latest["valid"]
+            or latest["count"] != len(latest["clients"])
             or not latest.get("inventory_complete", True)
             or set(latest["clients"]) != set(r["clients"])
             or (latest["freq"], latest["bridge"]) != (r["freq"], r["bridge"])
@@ -380,8 +419,45 @@ class Worker:
             raise radio.Error("changed")
         return r
 
-    def enable(self, name):
-        for attempt in range(3):
+    def check_siblings(self, name, radios):
+        # Sibling status can change in the seconds spent gathering the quorum.
+        # Probe again without feeding the detector, delaying a scan or earning votes.
+        for sibling, peer in radios.items():
+            if sibling == name:
+                continue
+            prior = self.views[sibling]
+            if peer["state"] != prior["state"]:
+                raise radio.Error("changed")
+            if peer["state"] == "DISABLED":
+                continue
+            if (
+                not peer["valid"]
+                or not peer.get("inventory_complete", True)
+                or peer["count"] != len(peer["clients"])
+                or peer["bridge"] != prior["bridge"]
+                or peer["freq"] != prior["freq"]
+                or sorted(peer["clients"]) != prior["clients"]
+            ):
+                raise radio.Error("shared")
+            if peer["count"]:
+                radio.check(peer, self.cfg, deep=False)
+                if not peer["valid"] or not any(
+                    policy.responded(c) for c in peer["clients"].values()
+                ):
+                    raise radio.Error("shared")
+
+    @staticmethod
+    def check_wps(name):
+        wps = radio.cli(name, "wps_get_status")
+        if not any(
+            line
+            in ("PBC Status: Disabled", "PBC Status: Timed-out", "PBC Status: Timeout")
+            for line in wps.splitlines()
+        ):
+            raise radio.Error("wps")
+
+    def enable(self, name, attempts=3):
+        for attempt in range(attempts):
             accepted = False
             try:
                 radio.cli(name, "enable")
@@ -437,6 +513,16 @@ class Worker:
                         policy.metrics(r),
                         at=timestamp(),
                         state=r["state"],
+                        freq=r["freq"],
+                        up=r["up"],
+                        forward=r["forward"],
+                        bridge=r["bridge"],
+                        complete=r.get("inventory_complete", True),
+                        ipv4=sum(
+                            bool(c.get("sent") and c.get("ip"))
+                            for c in r["clients"].values()
+                        ),
+                        missing_references=[],
                         reason="responses",
                         clients=sorted(r["clients"])[:128],
                         streak=0,
@@ -444,9 +530,19 @@ class Worker:
                 break
         return returned
 
-    def finish(self, name, outcome, returned):
+    def finish(self, name, outcome, returned, continuation=False):
         row = self.data[name]
-        pending = row.pop("pending")
+        pending = row.pop("retry" if continuation else "pending")
+        if outcome == "enable_failed" and pending["token"] == self.token:
+            row["failed_token"] = self.token
+        else:
+            row.pop("failed_token", None)
+        if continuation:
+            self.history = [
+                h
+                for h in self.history
+                if (h["iface"], h["at"]) != (name, row["last_recovery"])
+            ]
         now = timestamp()
         row.update(result=outcome, returned=len(returned))
         entry = dict(
@@ -469,12 +565,16 @@ class Worker:
             targets=pending["targets"],
             operations=self.operations,
         )
-        self.log(name, "cooldown_start", seconds=self.details(name)["cooldown"])
+        if not continuation:
+            self.log(name, "cooldown_start", seconds=self.details(name)["cooldown"])
+        if not row.get("retry"):
+            (self.s.run / ("hold-" + name)).unlink(missing_ok=True)
         if name in self.views:
             self.views[name].update(
                 self.details(name),
                 phase="HEALTHY" if outcome == "restored" else "FAILED",
-                inhibit="cooldown",
+                reason="responses" if outcome == "restored" else outcome,
+                inhibit=self.limit(name),
             )
         self.detector = policy.Detector()
         self.publish()
@@ -512,7 +612,13 @@ class Worker:
                 self.operations = []
                 policy.reserve(row, self.cfg, timestamp(), time.monotonic(), self.boot)
                 row.update(
-                    reason=reason, pending=dict(token=self.token, targets=targets)
+                    reason=reason,
+                    pending=dict(
+                        token=self.token,
+                        targets=targets,
+                        revision=self.signature(),
+                        minimum=1 if manual else self.cfg["minimum"],
+                    ),
                 )
                 self.s.save(self.data)
                 self.log(name, "start", reason=reason, targets=targets)
@@ -520,6 +626,13 @@ class Worker:
                 self.publish()
                 atomic(self.s.run / ("hold-" + name), self.token)
                 disabled, enabled = self.cycle(name)
+                if disabled and not enabled:
+                    # Only a positive DISABLE acknowledgement permits delayed retries.
+                    row["retry"] = dict(
+                        row["pending"],
+                        used=0,
+                        due=time.monotonic() + RETRY_DELAYS[0],
+                    )
                 for op in self.operations:
                     self.log(name, "command", **op)
             returned = []
@@ -542,6 +655,88 @@ class Worker:
             self.detector.votes.pop(name, None)
             return False
 
+    def signature(self):
+        value = json.dumps([self.revision, self.cfg], sort_keys=True)
+        return hashlib.sha256(value.encode()).hexdigest()
+
+    def owns_recovery(self, name, task):
+        return (
+            task.get("token") == self.token
+            and self.cfg["mode"] == "auto"
+            and task.get("revision") == self.signature()
+            and 0 <= time.monotonic() - self.data[name]["monotonic"] <= RETRY_WINDOW
+            and name in radio.interfaces()
+            and read(self.s.run / ("hold-" + name)) == self.token
+            and not self.guard(continuing=True)
+        )
+
+    def cancel_retries(self):
+        for name, row in self.data.items():
+            if row.pop("retry", None):
+                self.s.save(self.data)
+                (self.s.run / ("hold-" + name)).unlink(missing_ok=True)
+                self.log(name, "retry_cancelled", reason="changed")
+
+    def continue_recovery(self):
+        for name, row in self.data.items():
+            task = row.get("retry")
+            if not task:
+                continue
+            # A busy lock or a missing control socket must not cause a tight loop.
+            self.retry_poll = time.monotonic() + 10
+            try:
+                with lock(CONTROL), lock(HEALTH), lock(self.s.mutex):
+                    if not self.owns_recovery(name, task):
+                        self.cancel_retries()
+                        return
+                    if time.monotonic() < task["due"]:
+                        continue
+                    self.operations = []
+                    status = radio.cli(name, "status").splitlines()
+                    if "state=ENABLED" in status:
+                        # Someone else may already have restored the AP. Verify only.
+                        enabled = True
+                    elif "state=DISABLED" in status and task["used"] < len(
+                        RETRY_DELAYS
+                    ):
+                        self.check_wps(name)
+                        task["used"] += 1
+                        if task["used"] < len(RETRY_DELAYS):
+                            task["due"] = time.monotonic() + RETRY_DELAYS[task["used"]]
+                        # Reserve before issuing the command, even across a worker crash.
+                        self.s.save(self.data)
+                        self.log(name, "retry", attempt=task["used"])
+                        if not self.owns_recovery(name, task):
+                            self.cancel_retries()
+                            return
+                        enabled = self.enable(name, attempts=1)
+                        for op in self.operations:
+                            self.log(name, "command", **op)
+                        if not enabled and task["used"] < len(RETRY_DELAYS):
+                            continue
+                    else:
+                        self.cancel_retries()
+                        return
+            except BlockingIOError:
+                continue
+            except radio.Error as exc:
+                if str(exc) == "wps":
+                    self.cancel_retries()
+                # Missing or ambiguous socket state never authorizes a command.
+                continue
+            returned = []
+            result = "enable_failed"
+            if enabled:
+                if name in self.views:
+                    self.views[name].update(phase="RECOVERING", reason="reenable")
+                    self.publish()
+                returned = self.verify(name, task["targets"], task["minimum"])
+                result = (
+                    "restored" if len(returned) >= task["minimum"] else "unverified"
+                )
+            self.finish(name, result, returned, continuation=True)
+            return
+
     def resume(self):
         for name, row in self.data.items():
             pending = row.get("pending")
@@ -549,20 +744,20 @@ class Worker:
                 continue
             self.operations = []
             result = "interrupted"
-            with lock(CONTROL), lock(HEALTH):
-                if (
-                    pending["token"] == self.token
-                    and name in radio.interfaces()
-                    and (self.s.run / ("hold-" + name)).exists()
-                    and not (self.s.state / "maintenance").exists()
-                ):
+            with lock(CONTROL), lock(HEALTH), lock(self.s.mutex):
+                if self.owns_recovery(name, pending) and not pending.get("resumed"):
                     try:
                         status = radio.cli(name, "status").splitlines()
+                        if "state=DISABLED" in status:
+                            self.check_wps(name)
+                            pending["resumed"] = True
+                            self.s.save(self.data)
+                            if self.owns_recovery(name, pending) and not self.enable(
+                                name
+                            ):
+                                result = "enable_failed"
                     except radio.Error:
-                        status = []
-                    if not status or "state=DISABLED" in status:
-                        if not self.enable(name):
-                            result = "enable_failed"
+                        result = "enable_failed"
             self.finish(name, result, [])
 
     def request(self, req):
@@ -607,11 +802,22 @@ class Worker:
             rev = revision()
             marker = self.s.run / "changed"
             if cfg != self.cfg or marker.exists() or rev != self.revision:
+                self.cancel_retries()
                 self.cfg, self.revision = cfg, rev
                 marker.unlink(missing_ok=True)
                 self.started = time.monotonic()
                 self.detector = policy.Detector()
                 due = 0
+            if any(row.get("retry") for row in self.data.values()):
+                if self.cfg["mode"] != "auto" or self.guard(continuing=True):
+                    self.cancel_retries()
+                elif self.retry_poll <= time.monotonic() < due and any(
+                    row["retry"]["due"] <= time.monotonic()
+                    for row in self.data.values()
+                    if row.get("retry")
+                ):
+                    # A continuation never moves the next scan or earns a new vote.
+                    self.continue_recovery()
             if self.cfg["mode"] == "off":
                 self.views = {
                     n: dict(

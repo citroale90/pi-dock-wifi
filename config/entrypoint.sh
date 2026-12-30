@@ -463,7 +463,10 @@ handle_stop() {
         log "[INFO] Ricevuto $signal; arresto richiesto, non un errore INIT."
     fi
     for pid in "${RUNTIME_PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
-    [[ -z "${WIFI_GUARD_PID:-}" ]] || wait "$WIFI_GUARD_PID" 2>/dev/null || true
+    if [[ -n "${WIFI_GUARD_PID:-}" ]]; then
+        kill "$WIFI_GUARD_PID" 2>/dev/null || true
+        wait "$WIFI_GUARD_PID" 2>/dev/null || true
+    fi
     cleanup
     exit "$rc"
 }
@@ -527,11 +530,23 @@ main() {
         return 1
     fi
     log "[INFO] === Tutti i servizi avviati ==="
-    if [[ -r /opt/pi-dock-wifi/wifi/supervise.sh ]]; then
+    # PID 1 waits for the Wi-Fi supervisor only. Never recycle the AP on its exit.
+    local delay=5 since
+    while [[ -f /tmp/startup_complete && ! -e /tmp/shutdown_in_progress ]]; do
+        since=$SECONDS
         /bin/bash /opt/pi-dock-wifi/wifi/supervise.sh &
         WIFI_GUARD_PID=$!
-        RUNTIME_PIDS+=("$WIFI_GUARD_PID")
-    fi
+        wait "$WIFI_GUARD_PID" || true
+        WIFI_GUARD_PID=
+        [[ -f /tmp/startup_complete && ! -e /tmp/shutdown_in_progress ]] || break
+        (( SECONDS - since < 300 )) || delay=5
+        log "[WARN] Wi-Fi supervisor exited. Retry in ${delay}s."
+        sleep "$delay" &
+        WIFI_GUARD_PID=$!
+        wait "$WIFI_GUARD_PID" || true
+        WIFI_GUARD_PID=
+        delay=$(( delay < 150 ? delay * 2 : 300 ))
+    done
 
     # Un segnale richiesto termina tramite handle_stop(), senza il falso FATAL 143.
     # Traduzione / Translation: Requested signals exit through handle_stop without a false FATAL 143 message

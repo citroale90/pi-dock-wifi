@@ -1,6 +1,6 @@
 [← README](../../README.md) · [Installazione](GUIDA.md) · [Watchdog](WATCHDOG.md) · [English](../en/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.4.0
+# Dashboard · Pi-Dock-Wifi 1.4.1
 
 Le schermate usano due radio e sette dispositivi simulati. Il dominio, gli indirizzi della rete di esempio, gli alias e le misure sono fittizi. Apri le immagini per leggere i dettagli.
 
@@ -34,6 +34,8 @@ Gli alias vengono salvati in `state/wifi/display.json`. Continua a gestire nomi 
 ![Stato del watchdog su due radio](../assets/admin-watchdog.png)
 
 **Associati** conta le stazioni collegate. **Verificabili** conta quelle con dati affidabili per le sonde locali. **Raggiungibili** conta le risposte valide. Un dispositivo appena collegato può risultare associato prima che il router ne conosca l’indirizzo.
+
+Un riferimento attivo che non risponde appare anche se altri client comunicano. Da solo genera un avviso. **IPv4 ambigui esclusi** indica quante stazioni hanno associazioni IPv4 incerte. Il pannello conserva l’ora e la causa dell’ultima anomalia e conta le letture incomplete consecutive. Queste letture sospendono il recupero automatico. Il grafico delle temperature usa il sensore del singolo PHY nei due percorsi sysfs supportati. Le lacune passate restano vuote.
 
 Usa **Controlla** per una lettura immediata. **Recupera…** richiede conferma e disconnette temporaneamente i client della radio selezionata. Prima di intervenire da remoto verifica di avere un accesso alternativo. Consulta [soglie, modalità e limiti](WATCHDOG.md).
 

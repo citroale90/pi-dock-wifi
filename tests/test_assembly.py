@@ -97,7 +97,7 @@ class Assembly(unittest.TestCase):
 
     def test_lifecycle_and_mount(self):
         compose = (ROOT / "docker-compose.yml").read_text()
-        self.assertIn("pi-dock-wifi:1.4.0", compose)
+        self.assertIn("pi-dock-wifi:1.4.1", compose)
         self.assertEqual(compose.count("./state/wifi:/var/lib/pi-dock-wifi/wifi"), 1)
         self.assertNotRegex(compose, r"/(docker|podman)\.sock")
         entry = (ROOT / "config/entrypoint.sh").read_text()

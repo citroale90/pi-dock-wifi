@@ -1,6 +1,6 @@
 [Guida](GUIDA.md) · [English](../en/WATCHDOG.md) · [Dashboard](DASHBOARD.md) · [Changelog](../../CHANGELOG.md)
 
-# Watchdog Wi-Fi 1.4.0
+# Watchdog Wi-Fi 1.4.1
 
 Il pannello **Watchdog Wi-Fi** mostra separatamente servizio radio e connettività locale. Un AP può rispondere `ENABLED` anche quando i client non riescono più a scambiare dati con il gateway. La decisione è locale al container e non dipende da Internet, dal DNS, dal modem o dalla VPN.
 
@@ -8,7 +8,7 @@ Il pannello **Watchdog Wi-Fi** mostra separatamente servizio radio e connettivit
 
 ## Prima configurazione
 
-Per avviare un nuovo impianto in **Solo monitoraggio**, esegui questi comandi nella radice dei sorgenti 1.4.0 prima di avviare Compose. La modalità predefinita senza file è `auto`. Se il file esiste, il comando lascia intatte le impostazioni. Per una migrazione usa la procedura di aggiornamento più avanti.
+Per avviare un nuovo impianto in **Solo monitoraggio**, esegui questi comandi nella radice dei sorgenti 1.4.1 prima di avviare Compose. La modalità predefinita senza file è `auto`. Se il file esiste, il comando lascia intatte le impostazioni. Per una migrazione usa la procedura di aggiornamento più avanti.
 
 ```bash
 sudo install -d -m 700 state/wifi
@@ -33,8 +33,18 @@ Un unico processo supervisionato parte dopo il marcatore di avvio, scopre le rad
 2. Invia via bridge richieste ARP unicast ai MAC noti. Se possibile invia anche NS IPv6. Osserva unicamente la porta AP con un filtro BPF temporaneo troncato a 42 byte per ARP e 86 per NS/NA, senza salvare pacchetti. Distingue verso, destinatario, protocollo e coppia di indirizzi, compreso il caso in cui il bridge usi un MAC diverso dalla porta. Attende fino a 0,65 s, poi riprova fino a 1,25 s totali. Se mancano almeno due risposte da client attivi estende la finestra a 4,5 s. Al massimo 32 destinatari, 512 trame e due ping mirati per radio. Oltre i limiti la diagnosi è inconcludente. Ogni comando scade normalmente in 2 s.
 3. Per votare un blocco, uno stesso client deve essere stabile da almeno 60 s, attivo negli ultimi 15 s, con RX e TX crescenti, senza risposte alle sonde e con almeno due richieste ARP distinte al gateway seguite entro un secondo dalle corrispondenti risposte unicast in uscita, per ogni verifica. Richieste replicate entro 250 ms vengono accorpate. Un incremento di traffico preso da solo non prova la consegna. L'assenza di ICMP non dà voti. Una risposta ARP, NA o ICMP valida sulla stessa radio blocca l'azione automatica.
 4. Si richiedono gli stessi client per tre verifiche consecutive dopo un campione di base. MAC, IPv4, frequenza, bridge, indirizzo del gateway, anzianità e contatori devono rimanere coerenti. La perdita delle prove azzera i voti pertinenti. Dati di associazione incompleti, silenzio simultaneo sulle radio con client, guasti comuni o configurazione in corso inibiscono l'azione. Client in pausa o privi di indirizzo non danno voti. Un solo NAS irraggiungibile resta una segnalazione. Su reti IPv6 pure il pannello misura ND ma il recupero automatico richiede prove IPv4.
-5. Con lock esclusivi per worker persistente, comandi Wi-Fi, healthcheck e coda, ricontrolla inventario, WPS, associazioni e sonde immediatamente prima di agire. Scrive la fotografia e prenota in modo persistente un tentativo. Esegue `hostapd_cli -i INTERFACCIA disable`, attende 3 s dopo `OK`, esegue `enable` anche in caso di timeout, eccezione o richiesta di arresto. Prevede fino a tre tentativi di riabilitazione con verifica di `ENABLED`. Il successo richiede anche il ritorno sulla stessa radio con ARP positivo di almeno il minimo configurato dei MAC coinvolti. La verifica dura circa un minuto al massimo, oltre all'ultima lettura limitata.
+5. Con lock esclusivi per worker persistente, comandi Wi-Fi, healthcheck e coda, ricontrolla inventario, WPS, associazioni e sonde immediatamente prima di agire. Scrive la fotografia e prenota in modo persistente un tentativo. Esegue `hostapd_cli -i INTERFACCIA disable`, attende 3 s dopo `OK`, esegue `enable` anche in caso di timeout, eccezione o richiesta di arresto. Prevede fino a tre tentativi immediati di riabilitazione con verifica di `ENABLED`. Il successo richiede anche il ritorno sulla stessa radio con ARP positivo di almeno il minimo configurato dei MAC coinvolti. La verifica dura circa un minuto al massimo, oltre all'ultima lettura limitata.
 6. Il watchdog nuovo non riavvia servizi globali, non cambia moduli, bridge o regole. Il controllo storico di processo continua a gestire i guasti infrastrutturali indipendenti. Rispetta `DISABLED` con socket reattivo e sospende la propria verifica sulla sola radio in recupero tramite un marcatore legato all'avvio. Un nuovo avvio del worker può completare una riabilitazione interrotta nella stessa istanza. Non replica il `disable` e non dichiara successo dopo un arresto anomalo.
+
+### Se la riattivazione fallisce
+
+Prima di un intervento automatico il watchdog ricontrolla le altre radio. Per ogni radio attiva con stazioni associate richiede un inventario coerente e almeno una risposta locale recente, misurata di nuovo dopo le sonde sulla candidata. Un’altra radio in attesa di riattivazione o ancora guasta blocca il ciclo. Una radio vuota o disabilitata volontariamente è neutra.
+
+Se `disable` ha ricevuto `OK` e la riattivazione immediata fallisce, il watchdog può riprovare il solo `enable` dopo almeno 30 s e ancora dopo almeno altri 90 s, entro 5 minuti dalla prenotazione iniziale. Il marcatore di proprietà, il contatore e le scadenze sopravvivono al riavvio del solo worker. Il secondo tentativo differito appartiene allo stesso intervento, con lo stesso limite orario e la stessa pausa. Se la radio è già attiva si verificano soltanto i client. Per confermare il ritorno del servizio servono le risposte ARP dei dispositivi coinvolti.
+
+Una nuova istanza del container, modifiche, manutenzione, WPS o perdita del marcatore impediscono i nuovi comandi. Se il socket non risponde il watchdog attende entro la finestra residua. Se la radio resta spenta, compare **FAILED** e serve una verifica locale. Prima di disattivare manualmente una radio, attivare la manutenzione e attendere che finisca il ciclo in corso.
+
+Se termina il supervisore, lo script di avvio rilancia soltanto quel processo. L’attesa parte da 5 s e raddoppia fino a 300 s. Dopo 5 minuti di esecuzione stabile riparte da 5 s. Lo spegnimento del container interrompe anche questa attesa.
 
 ## Nomi, client e grafici nella dashboard
 
@@ -95,15 +105,15 @@ Una risposta in uscita dal kernel non dimostra l'avvenuta ricezione radio. L'hea
 
 ## Aggiornamento di una copia personalizzata
 
-La preparazione è offline e supporta le basi 1.0, 1.1 e 1.3. Su 1.1 e 1.3 conserva il bind esistente e gli script di avvio. Il file delle prenotazioni viene soltanto letto per verificarne l’impronta. Non sovrascrivere l’installazione con il contenuto completo dello ZIP. Per un nuovo impianto usare direttamente i sorgenti 1.4.0 e la [guida](GUIDA.md). Per una copia personalizzata applicare solo i file generati dallo strumento di aggiornamento. Lo strumento richiede Python 3.9 o superiore e si ferma se mancano i punti di integrazione. Non avvia processi di rete.
+La preparazione è offline e supporta le basi 1.0, 1.1, 1.3 e 1.4.0. Dalla 1.1 in poi conserva il bind esistente. Aggiorna i due blocchi di gestione del supervisore in `config/entrypoint.sh` lasciando intatte le altre personalizzazioni. Il file delle prenotazioni viene soltanto letto per verificarne l’impronta. Non sovrascrivere l’installazione con il contenuto completo dello ZIP. Per un nuovo impianto usare direttamente i sorgenti 1.4.1 e la [guida](GUIDA.md). Per una copia personalizzata applicare solo i file generati dallo strumento di aggiornamento. Lo strumento richiede Python 3.9 o superiore e si ferma se mancano i punti di integrazione. Non avvia processi di rete.
 
 ### Preparazione senza interruzioni
 
 Estrarre la release **fuori** dalla directory operativa. Eseguire i comandi seguenti su Linux dalla radice del progetto da aggiornare, con i diritti necessari per leggere i file, sostituendo il percorso della release. Usare una directory di staging nuova e controllare ogni esito prima di proseguire.
 
 ```bash
-release=/percorso/Pi-Dock-Wifi-1.4.0
-stage="$PWD/../wifi-140-stage"
+release=/percorso/Pi-Dock-Wifi-1.4.1
+stage="$PWD/../wifi-141-stage"
 umask 077
 python3 -B "$release/tools/prepare_wifi.py" "$PWD" "$stage"
 sha256sum -c "$stage/before.sha256"
@@ -111,7 +121,7 @@ sha256sum -c "$stage/before.sha256"
 cut -c67- "$stage/before.sha256" > "$stage/previous.list"
 tar -cf "$stage/previous.tar" -T "$stage/previous.list"
 sha256sum -c "$stage/dnsmasq.sha256"
-for file in docker-compose.yml config/healthcheck.sh Dockerfile; do
+for file in docker-compose.yml config/entrypoint.sh config/healthcheck.sh Dockerfile; do
     if test -f "$stage/overlay/$file"; then diff -u "$file" "$stage/overlay/$file" || test $? = 1; fi
 done
 ```
@@ -124,7 +134,7 @@ Disporre di console di recupero. Le modifiche agli script montati potrebbero inf
 
 ```bash
 sudo podman inspect -f '{{.ImageName}}' pi-dock-wifi > "$stage/old-tag"
-sudo podman tag "$(sudo podman inspect -f '{{.Image}}' pi-dock-wifi)" localhost/pi-dock-wifi-rollback:before-140
+sudo podman tag "$(sudo podman inspect -f '{{.Image}}' pi-dock-wifi)" localhost/pi-dock-wifi-rollback:before-141
 sha256sum -c "$stage/before.sha256"
 sudo install -d -m 700 state/wifi
 sudo python3 -B - "$stage/overlay/config/wifi" <<'PY'
@@ -164,8 +174,8 @@ Per fermare immediatamente nuovi interventi scegliere `observe` o `off` e attend
 
 ```bash
 sudo sha256sum -c "$stage/after.sha256"
-sudo podman tag localhost/pi-dock-wifi-rollback:before-140 "$(cat "$stage/old-tag")"
-sudo mv config/wifi "$stage/wifi-140-retired"
+sudo podman tag localhost/pi-dock-wifi-rollback:before-141 "$(cat "$stage/old-tag")"
+sudo mv config/wifi "$stage/wifi-141-retired"
 sudo tar -xf "$stage/previous.tar"
 sudo sha256sum -c "$stage/before.sha256"
 sudo podman compose config >/dev/null

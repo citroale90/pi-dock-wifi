@@ -1,6 +1,6 @@
 [← README](../../README.en.md) · [Setup](GUIDE.md) · [Watchdog](WATCHDOG.md) · [Italiano](../it/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.4.0
+# Dashboard · Pi-Dock-Wifi 1.4.1
 
 The screenshots use two simulated radios and seven example clients. Network addresses, names and measurements are synthetic. Open the images for a closer look.
 
@@ -36,6 +36,8 @@ Aliases are saved in `state/wifi/display.json`. Continue managing DNS names and 
 **Associated** counts connected stations. **Testable** counts those with a reliable mapping for local probes. **Reachable** counts stations with valid replies. A new station can appear as associated before the router learns its address.
 
 Use **Check** for a fresh reading. **Recover…** asks for confirmation and temporarily disconnects clients on that radio. Verify alternate access before acting remotely. See [thresholds, modes and safeguards](WATCHDOG.md).
+
+An active reference that fails to answer raises a warning even when other clients respond. A single missing reply cannot trigger recovery. **Ambiguous IPv4 excluded** counts clients with uncertain IPv4 mappings. Each card keeps the last anomaly time and reason and counts consecutive incomplete inventories, which inhibit automatic recovery. Temperature history uses each PHY’s own sensor in either supported sysfs layout. Previous gaps stay empty.
 
 ## Sign-in and system
 
