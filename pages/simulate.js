@@ -85,6 +85,24 @@
       return response({saved:true,aliases:info.aliases,days:info.days});
     }
     if(url.searchParams.get('view')==='insights')return response(info);
+    if(data.action==='repeaters'){
+      status.config.repeaters=data.repeaters;
+      for(const radio of Object.values(status.radios)){
+        radio.repeaters=radio.downstream=0;
+        for(const mac of radio.clients){
+          const sample=info.devices[mac];
+          if(sample.repeater&&!sample.demoGroup)sample.demoGroup=sample.repeater;
+          delete sample.repeater;
+          if(!Object.hasOwn(data.repeaters,mac))continue;
+          const ip=stats.clients[radio.iface].find(x=>x.mac===mac)?.ip;
+          if(data.repeaters[mac]&&data.repeaters[mac]!==ip)continue;
+          sample.ip=ip;
+          sample.repeater=sample.demoGroup||{children:[],count:0,uncertain:0};
+          radio.repeaters++;radio.downstream+=sample.repeater.count;
+        }
+      }
+      return response({saved:true});
+    }
     if(data.action==='settings'){
       status.config={...status.config,...data.config};
       return response({saved:true});

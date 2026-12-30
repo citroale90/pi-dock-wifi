@@ -49,13 +49,14 @@
   const status=el('span'), info=el('p',null,'ww-message'), history=el('details');
   const log=el('ol'), dialog=el('dialog'), title=el('h3');
   const settings=button(t('Impostazioni','Settings'),configure);
+  const proxies=button(t('Ripetitori','Repeaters'),configureProxies);
   const close=button(t('Annulla','Cancel'),()=>dialog.close());
   const notice=el('p',null,'ww-message');
   info.setAttribute('role','status');
   notice.setAttribute('role','alert');
   title.id='ww-title';
   dialog.setAttribute('aria-labelledby',title.id);
-  bar.append(el('strong','Watchdog Wi-Fi'),status,settings);
+  bar.append(el('strong','Watchdog Wi-Fi'),status,settings,proxies);
   history.append(el('summary',t('Storico interventi','Recovery history')),log);
   root.append(bar,grid,info,history,dialog);
   let snapshot,waiting,loading=false;
@@ -75,6 +76,42 @@
       out.textContent=t('Richiesta non confermata. Verifica stato e impostazioni prima di riprovare.',
                         'Request not confirmed. Check status and settings before retrying.');
     }
+  }
+  function configureProxies(){
+    const previous=snapshot.config.repeaters||{};
+    const form=el('form'),input=el('textarea'),footer=el('div',null,'ww-actions');
+    const label=el('label',t('Un MAC per riga, seguito da IPv4 facoltativo','One MAC per line, optionally followed by IPv4'));
+    input.rows=5;input.spellcheck=false;input.autocapitalize='none';
+    input.value=Object.entries(previous).map(([m,ip])=>[m,ip].join(' ').trim()).join('\n');
+    input.placeholder='02:00:00:00:00:01 192.0.2.10';
+    label.append(input);
+    footer.append(close,el('button',t('Salva','Save'),'btn-sm ww-primary'));
+    title.textContent=t('Ripetitori Proxy ARP','Proxy ARP repeaters');
+    notice.textContent='';
+    form.append(el('p',t('Usa il MAC Wi-Fi del ripetitore. Senza IPv4 serve un solo lease DHCP valido. I client a valle sono indicativi e non contano per il recupero.',
+      'Use the Wi-Fi MAC of the repeater. Without IPv4, a single valid DHCP lease is required. Inferred clients never count toward recovery.')),
+      label,el('p',t('Massimo 16. Cancella una riga per rimuoverla. Le modifiche riavviano la stabilizzazione.',
+      'Up to 16. Delete a line to remove it. Changes restart the settling period.')),notice,footer);
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const repeaters={},used=new Set();
+      for(const line of input.value.toLowerCase().split('\n')){
+        if(!line.trim())continue;
+        const [mac,ip='',extra]=line.trim().split(/\s+/);
+        const octets=ip.split('.');
+        if(!/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(mac)||parseInt(mac,16)%2||
+           !parseInt(mac.replaceAll(':',''),16)||Object.hasOwn(repeaters,mac)||extra||
+           Object.keys(repeaters).length>=16||(ip&&(used.has(ip)||octets.length!==4||
+           octets.some(n=>!/^(0|[1-9]\d{0,2})$/.test(n)||Number(n)>255)||
+           [0,127].includes(+octets[0])||+octets[0]>=224))){
+          notice.textContent=t('Controlla MAC, IPv4 e righe duplicate.','Check MACs, IPv4 addresses and duplicate lines.');
+          return;
+        }
+        repeaters[mac]=ip;used.add(ip);
+      }
+      send({action:'repeaters',previous,repeaters});
+    };
+    dialog.replaceChildren(title,form);dialog.showModal();
   }
   function configure() {
     const previous=snapshot.config, form=el('form'), fields=el('div',null,'ww-fields');
@@ -154,6 +191,7 @@
     row(t('Ultima anomalia','Last anomaly'),fmt(r.last_anomaly)+why);
     if(!paused&&!s.stale){
       if(r.incomplete_checks>1)row(t('Letture incomplete di fila','Consecutive incomplete checks'),r.incomplete_checks);
+      if(r.repeaters)row(t('Ripetitori · client a valle','Repeaters · downstream clients'),r.repeaters+' · '+r.downstream);
       if(r.ambiguous)row(t('IPv4 ambigui esclusi','Ambiguous IPv4 excluded'),r.ambiguous);
       if(r.missing_references?.length)row(t('Riferimenti senza risposta','Unanswered references'),
         r.missing_references.join(' · '));
@@ -197,7 +235,7 @@
       if(!response.ok)throw Error();
       const s=JSON.parse(text);
       if(dialog.open)return;
-      snapshot=s; settings.disabled=false;
+      snapshot=s; settings.disabled=proxies.disabled=false;
       status.textContent=msg(s.config.mode);
       if(s.stale)status.textContent+=' · '+t('Dati scaduti','Stale data');
       const cards=Object.values(s.radios||{}).map(r=>card(r,s));
@@ -209,9 +247,9 @@
       if(!log.childElementCount)log.append(el('li',t('Nessun intervento registrato','No interventions recorded')));
       if(waiting&&s.last_request?.id===waiting){info.textContent=msg(s.last_request.result);waiting=null;}
     }catch{
-      status.textContent=msg('unavailable');settings.disabled=true;grid.replaceChildren();
+      status.textContent=msg('unavailable');settings.disabled=proxies.disabled=true;grid.replaceChildren();
     }finally{loading=false;}
   }
-  settings.disabled=true;
+  settings.disabled=proxies.disabled=true;
   startDashboardPoll(load,10000);
 })();

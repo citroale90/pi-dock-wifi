@@ -11,7 +11,7 @@
 
 [**Interactive demo**](https://citroale90.github.io/pi-dock-wifi/) · The demo starts in English. Switch to Italian next to the theme control. Data and actions are simulated in your browser. Reload to reset the simulation.
 
-**[What’s new in 1.4.1](CHANGELOG.md)** · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback)
+**[What’s new in 1.5.0](CHANGELOG.md)** · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback)
 
 **A Raspberry Pi 5 router with open configuration and direct control of your network.** Two Wi-Fi radios, DHCP/DNS, Pi-hole filtering and an SSH terminal, managed with Compose on rootful Podman or Docker.
 
@@ -20,6 +20,8 @@
 ## Desktop and mobile dashboard
 
 Compare the radios, open a client to see its traffic and use **Arrange sections** to move frequently used panels to the top. The watchdog checks local connectivity even when hostapd reports that the radio is enabled.
+
+Expand a [Proxy ARP repeater](docs/en/DASHBOARD.md#proxy-arp-repeaters) to see downstream clients or search for them by name. The watchdog counts one Wi-Fi station.
 
 <p align="center">
   <a href="docs/assets/admin-dashboard-en.jpg"><img src="docs/assets/admin-dashboard-en.jpg" alt="Wi-Fi quality and router resources" width="81%"></a>

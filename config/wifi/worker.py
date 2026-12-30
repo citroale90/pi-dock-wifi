@@ -240,10 +240,13 @@ class Worker:
         if r["valid"] or not row.get("retry"):
             (self.s.run / ("hold-" + name)).unlink(missing_ok=True)
 
+    def inventory_options(self):
+        return {"repeaters": self.cfg["repeaters"]} if self.cfg.get("repeaters") else {}
+
     def scan(self, manual=None):
         if not manual:
             self.continue_recovery()
-        radios = radio.inventory()
+        radios = radio.inventory(**self.inventory_options())
         if manual and manual not in radios:
             return
         blocked = self.guard()
@@ -337,7 +340,7 @@ class Worker:
         name = previous["iface"]
         if self.cfg["mode"] != "auto" or self.guard() or self.limit(name):
             raise radio.Error("inhibited")
-        radios = radio.inventory()
+        radios = radio.inventory(**self.inventory_options())
         r = radios.get(name)
         if (
             not r
@@ -389,11 +392,11 @@ class Worker:
             raise radio.Error("responding")
         # Race with roaming: a healthy client may have joined during the last probes.
         if not manual:
-            radios = radio.inventory()
+            radios = radio.inventory(**self.inventory_options())
             if set(radios) != set(self.views):
                 raise radio.Error("changed")
             self.check_siblings(name, radios)
-        latest = radio.read_radio(name)
+        latest = radio.read_radio(name, **self.inventory_options())
         if (
             not latest["valid"]
             or latest["count"] != len(latest["clients"])
@@ -500,7 +503,7 @@ class Worker:
         returned = []
         while time.monotonic() < until and not self.stop.wait(3):
             self.beat()
-            r = radio.read_radio(name)
+            r = radio.read_radio(name, **self.inventory_options())
             if not r["valid"]:
                 continue
             radio.check(r, self.cfg, deep=False, priority=targets)
@@ -774,7 +777,7 @@ class Worker:
             self.scan(name)
             self.last_request["result"] = "checked"
         elif req["action"] == "recover" and self.cfg["mode"] == "auto":
-            previous = radio.read_radio(name)
+            previous = radio.read_radio(name, **self.inventory_options())
             if not previous["valid"] or sorted(previous["clients"]) != req["clients"]:
                 return
             radio.check(previous, self.cfg, deep=False)

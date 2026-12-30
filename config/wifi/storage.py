@@ -2,6 +2,7 @@
 
 import contextlib
 import fcntl
+import ipaddress
 import json
 import os
 import re
@@ -60,6 +61,34 @@ def validate(config):
     return config
 
 
+def validate_repeaters(entries):
+    """Empty primary means follow one current DHCP lease. No discovery by OUI."""
+    if not isinstance(entries, dict) or len(entries) > 16:
+        raise ValueError("repeaters")
+    fixed = set()
+    for mac, address in entries.items():
+        if (
+            not isinstance(mac, str)
+            or not MAC.fullmatch(mac)
+            or int(mac[:2], 16) & 1
+            or not int(mac.replace(":", ""), 16)
+            or not isinstance(address, str)
+        ):
+            raise ValueError("repeater")
+        if address:
+            ip = ipaddress.IPv4Address(address)
+            if (
+                ip.is_multicast
+                or ip.is_loopback
+                or ip.packed[0] == 0
+                or ip.is_reserved
+                or ip in fixed
+            ):
+                raise ValueError("primary")
+            fixed.add(ip)
+    return entries
+
+
 @contextlib.contextmanager
 def lock(path):
     with open(path, "a", encoding="ascii") as handle:
@@ -98,6 +127,7 @@ class Store:
             path.mkdir(mode=0o700, parents=True, exist_ok=True)
             path.chmod(0o700)
         self.settings = state / "settings.json"
+        self.repeaters = state / "repeaters.json"
         self.ledger = state / "ledger.json"
         self.status = run / "status.json"
         self.mutex = run / "commands.lock"
@@ -105,7 +135,11 @@ class Store:
         self.journal = state / "events.jsonl"
 
     def config(self):
-        return validate(read(self.settings, DEFAULTS.copy()))
+        cfg = validate(read(self.settings, DEFAULTS.copy()))
+        mapping = validate_repeaters(read(self.repeaters, {}))
+        if mapping:
+            cfg["repeaters"] = mapping
+        return cfg
 
     def load(self):
         data = read(self.ledger, {})

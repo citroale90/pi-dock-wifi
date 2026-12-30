@@ -105,6 +105,13 @@ def supervised(entry):
     start = block("    # PID 1 waits for the Wi-Fi supervisor", "\n    done")
     stop = block('    if [[ -n "${WIFI_GUARD_PID:-}" ]]; then', "\n    fi")
     wait = '    [[ -z "${WIFI_GUARD_PID:-}" ]] || wait "$WIFI_GUARD_PID" 2>/dev/null || true'
+    # 1.4.1 ships both lifecycle blocks. Never duplicate them or accept a partial port.
+    if (
+        entry.count(start) == entry.count(stop) == 1
+        and START not in entry
+        and wait not in entry
+    ):
+        return entry
     return edit(edit(entry, START, start), wait, stop)
 
 
@@ -226,6 +233,10 @@ def overlay(root):
     if docker.count("/tmp/hostapd_ctl.lock") < 2:
         raise ValueError("Missing shared Wi-Fi lock")
     if "wifi-watch.js" in docker:
+        if (
+            root / "config/wifi/storage.py"
+        ).exists() and "def validate_repeaters(" in get("config/wifi/storage.py"):
+            raise ValueError("Proxy ARP registry already integrated")
         result["config/entrypoint.sh"] = supervised(get("config/entrypoint.sh"))
         if "language.js language.css wifi-watch.js" in docker:
             compose = get("docker-compose.yml")
@@ -235,9 +246,11 @@ def overlay(root):
                 or "|wifi)" not in docker
             ):
                 raise ValueError("Check custom 1.4 image or Wi-Fi mount")
-            updated = compose.replace(
-                "image: pi-dock-wifi:1.4.0\n", "image: pi-dock-wifi:1.4.1\n"
-            )
+            updated = compose
+            for version in ("1.4.0", "1.4.1"):
+                updated = updated.replace(
+                    f"image: pi-dock-wifi:{version}\n", "image: pi-dock-wifi:1.5.0\n"
+                )
             if updated != compose:
                 result["docker-compose.yml"] = updated
             return result
@@ -260,7 +273,7 @@ def overlay(root):
                 result["i18n/en/index.html"] = get("i18n/en/index.html")
             compose = get("docker-compose.yml")
             newer = compose.replace(
-                "image: pi-dock-wifi:1.3.0\n", "image: pi-dock-wifi:1.4.1\n"
+                "image: pi-dock-wifi:1.3.0\n", "image: pi-dock-wifi:1.5.0\n"
             )
             if newer != compose:
                 result["docker-compose.yml"] = newer
@@ -272,7 +285,7 @@ def overlay(root):
             result["i18n/en/index.html"] = html(get("i18n/en/index.html"))
         compose = get("docker-compose.yml")
         updated = compose.replace(
-            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.4.1\n"
+            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.5.0\n"
         )
         if updated != compose:
             result["docker-compose.yml"] = updated
@@ -326,7 +339,7 @@ def overlay(root):
     mount = "    - ./state/uplink:/var/lib/pi-dock-wifi/uplink"
     compose = edit(compose, mount, mount + "\n" + MOUNT)
     result["docker-compose.yml"] = compose.replace(
-        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.4.1\n"
+        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.5.0\n"
     )
     return with_languages(root, result)
 

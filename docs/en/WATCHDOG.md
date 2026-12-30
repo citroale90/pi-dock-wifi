@@ -1,12 +1,12 @@
 [Guide](GUIDE.md) · [Italiano](../it/WATCHDOG.md) · [Dashboard](DASHBOARD.md) · [Changelog](../../CHANGELOG.md)
 
-# Wi-Fi watchdog 1.4.1
+# Wi-Fi watchdog 1.5.0
 
 A responsive hostapd control socket cannot prove that a station can receive replies from the gateway. The dashboard now separates AP state from real local connectivity. The worker shares the existing container and uses its Python runtime, Linux packet sockets, iproute2, iw, ping and hostapd_cli. It needs no new capabilities, container engine API or Internet access.
 
 ## First-time setup
 
-For a new installation in **Monitor only** mode, run this from the 1.4.1 source directory before starting Compose. The default without a settings file is `auto`. The command preserves existing settings. For migration follow the upgrade procedure below.
+For a new installation in **Monitor only** mode, run this from the 1.5.0 source directory before starting Compose. The default without a settings file is `auto`. The command preserves existing settings. For migration follow the upgrade procedure below.
 
 ```bash
 sudo install -d -m 700 state/wifi
@@ -40,6 +40,14 @@ After an acknowledged disable and a failed immediate reactivation, the worker ma
 A new container instance, configuration changes, maintenance, WPS or lost ownership inhibit further commands. Socket errors cannot authorize a command. An AP still down after the deadline stays marked **FAILED** and needs local attention. Enter maintenance and wait for any active cycle to finish before manually disabling an AP.
 
 If the supervisor exits, the entrypoint restarts only that process. The delay doubles from 5 to 300 seconds, resets after five minutes of stable operation and is interrupted on shutdown. Review both lifecycle changes in the mounted `config/entrypoint.sh` when upgrading.
+
+## Proxy ARP repeaters
+
+The optional registry accepts up to 16 unicast MACs. The [dashboard](DASHBOARD.md#proxy-arp-repeaters) writes `state/wifi/repeaters.json` in the existing bind mount. To provision it before startup, use a JSON object such as `{"02:00:00:00:00:01":""}`. An empty string follows a unique valid IPv4 lease on the bridge. A pinned address needs a lease or neighbor entry. A conflicting primary address, mismatched lease or uncertain FDB excludes the station from probing. Changes restart the settling period.
+
+Only the primary IPv4 address is probed. Secondary addresses and IPv6 behind the proxy cannot become targets. A response verifies the path to the repeater. Each inferred child needs a bridge ARP entry for the repeater MAC and a unique valid lease for a different MAC. The check excludes direct stations, other repeaters and conflicting mappings. Up to 64 children per repeater are shown in the volatile sample. Child details stay out of history and metric exports.
+
+After saving, use **Check**. With the same stations connected, verify that the associated count is unchanged and the repeater answers ARP. Clear the entries to opt out. Version 1.4.1 ignores the separate file. This feature leaves dnsmasq, the bridge and kernel Proxy ARP settings untouched.
 
 ## Dashboard
 
@@ -75,7 +83,7 @@ Reference devices have priority. A single failure can raise suspicion only. The 
 
 Use the [step-by-step shell procedures](../it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) for Podman rootful or the existing Docker Compose provider. Keep console access throughout maintenance. Recreating the primary container interrupts connectivity. Never run two instances in parallel.
 
-1. For 1.0, 1.1, 1.3 or 1.4.0, extract the release outside the existing source. In the old tree run `python3 -B /path/to/release/tools/prepare_wifi.py "$PWD" ../wifi-141-stage` with Python 3.9+. Inspect the generated overlay, verify both checksum lists in the correct directories and back up the originals listed in `before.sha256`. The tool writes only to a new staging directory. Retain the current image under a rollback tag and record its original tag. The upstream build pulls moving sources.
+1. For 1.0, 1.1, 1.3 or 1.4.x, extract the release outside the existing source. In the old tree run `python3 -B /path/to/release/tools/prepare_wifi.py "$PWD" ../wifi-150-stage` with Python 3.9+. Inspect the generated overlay, verify both checksum lists in the correct directories and back up the originals listed in `before.sha256`. The tool writes only to a new staging directory. Retain the current image under a rollback tag and record its original tag. The upstream build pulls moving sources.
 2. In an authorized window seed `state/wifi/settings.json` with all defaults and `mode=observe` on a first install. Preserve existing settings. Apply only the reviewed overlay. Validate Compose and rebuild and recreate only `pi-dock-wifi` with `--no-deps`. Keep local operational files, credentials, DNS and terminal services intact.
 3. Check health, dashboard authentication, AP inventory and timestamps. Wait at least 120 seconds and three checks. Test **Check** on each radio. Compare with `iw dev IFACE station dump` and `hostapd_cli -i IFACE status`. Confirm active references return ARP. Observe sleep, roaming and address renewal before enabling `auto`. Test coverage first on VLAN, proxy ARP or multiple BSS networks.
 4. To suspend actions immediately select `observe` or `off`. For full rollback check the installed hashes, restore the original image tag, move aside `config/wifi`, restore the archived originals, validate and recreate the primary service with `--no-deps --no-build`. Retain the persistent state and verify local access.
@@ -88,4 +96,4 @@ Run `python3 -B -m unittest discover -s tests -v` with Python 3.11+ and Bash. Ru
 
 Run `node tests/language.cjs` to check sign-in, dashboard, preferences, theme and terminal confirmation with both server defaults.
 
-Run `node tests/live.cjs` and `node tests/insights.cjs` for the additional browser regressions. Use jq for the two resolver/collector tests. Verify `dnsmasq.sha256` in the generated stage before and after the upgrade. Preserve existing settings on 1.1, 1.3 and 1.4.0. Never unpack the sample tree over a configured router.
+Run `node tests/live.cjs` and `node tests/insights.cjs` for the additional browser regressions. Use jq for the two resolver/collector tests. Verify `dnsmasq.sha256` in the generated stage before and after the upgrade. Preserve existing settings on 1.1, 1.3 and 1.4.x. Never unpack the sample tree over a configured router.

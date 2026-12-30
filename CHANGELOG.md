@@ -1,5 +1,19 @@
 # Pi-Dock-Wifi
 
+## 1.5.0 · 2026-12-30
+
+### Italiano
+
+- In **Watchdog Wi-Fi → Ripetitori** registra il MAC Wi-Fi del ripetitore Proxy ARP. Puoi indicare il suo IPv4 oppure seguire il lease DHCP attivo.
+- La [lista dei client](docs/it/DASHBOARD.md#ripetitori-proxy-arp) mostra sotto il ripetitore i dispositivi dedotti da ARP e DHCP. Puoi cercarli per nome, MAC o IPv4.
+- Il [watchdog](docs/it/WATCHDOG.md#ripetitori-proxy-arp) verifica il solo indirizzo principale. Ogni ripetitore vale al massimo una stazione. Le configurazioni esistenti conservano la gestione prudente delle ambiguità.
+
+### English
+
+- Register a Proxy ARP repeater by Wi-Fi MAC under **Wi-Fi watchdog → Repeaters**. Pin its IPv4 address or follow its current DHCP lease.
+- The [client list](docs/en/DASHBOARD.md#proxy-arp-repeaters) groups inferred downstream clients under their repeater. Search by name, MAC or IPv4.
+- The [watchdog](docs/en/WATCHDOG.md#proxy-arp-repeaters) probes only the primary address. Each repeater contributes at most one station. Existing installations retain conservative handling of ambiguous mappings.
+
 ## 1.4.1 · 2026-12-30
 
 ### Italiano

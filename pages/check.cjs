@@ -55,6 +55,12 @@ async function main() {
         await page.locator('html[lang="'+lang+'"] .pdw-name').first().waitFor();
         assert.equal(await page.locator('#languageSelect').inputValue(),lang);
         assert.equal(await page.locator('.pdw-name').count(),7);
+        const proxy=page.locator('.pdw-proxy:visible');
+        await proxy.waitFor();
+        assert.match(await proxy.innerText(),lang==='it'?/Ripetitore · 2 client/:/Repeater · 2 clients/);
+        await page.locator('.pdw-name').filter({hasText:'repeater'}).click();
+        await page.locator('.pdw-downstream li').last().waitFor();
+        assert.equal(await page.locator('.pdw-downstream li').count(),2);
         assert.equal(await page.locator('#wifiWatch article').count(),2);
         await page.locator('.pdw-radios svg').first().waitFor();
         await page.locator('#logOutput code').waitFor({state:'attached'});
@@ -74,7 +80,7 @@ async function main() {
         await cards.last().locator('.RECOVERING').waitFor();
         await cards.last().locator('.COOLDOWN').waitFor({timeout:15000});
         assert.equal(await cards.first().locator('.HEALTHY').count(),1);
-        await page.locator('#wifiWatch .ww-bar button').click();
+        await page.locator('#wifiWatch .ww-bar button').first().click();
         await page.selectOption('#wifiWatch dialog select','observe');
         // Reproduce the polling pause caused by selecting text in a field.
         await page.evaluate(()=>{window.rP=true;clearTimeout(window.pT)});

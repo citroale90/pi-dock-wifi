@@ -7,7 +7,7 @@ import secrets
 import sys
 import time
 
-from storage import IFACE, Store, atomic, lock, read, validate
+from storage import IFACE, Store, atomic, lock, read, validate, validate_repeaters
 
 
 def api(store, method, data=None):
@@ -37,10 +37,20 @@ def api(store, method, data=None):
             v.get("phase") == "RECOVERING" for v in status.get("radios", {}).values()
         ):
             raise BlockingIOError
+        if action == "repeaters":
+            if data.get("previous") != cfg.get("repeaters", {}):
+                raise BlockingIOError
+            atomic(store.repeaters, validate_repeaters(data["repeaters"]))
+            return {"saved": True}
         if action == "settings":
             if data.get("previous") != cfg:
                 raise BlockingIOError
-            atomic(store.settings, validate(data["config"]))
+            settings = data["config"]
+            if isinstance(settings, dict) and "repeaters" in settings:
+                if settings["repeaters"] != cfg.get("repeaters", {}):
+                    raise ValueError("use repeaters action")
+                settings = {k: v for k, v in settings.items() if k != "repeaters"}
+            atomic(store.settings, validate(settings))
             return {"saved": True}
         name = data.get("iface")
         if (

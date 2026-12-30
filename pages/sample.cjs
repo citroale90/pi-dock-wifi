@@ -21,7 +21,7 @@ function demo(it) {
     cooldown:900,hourly:2,references:[],log_kib:512,backups:3},radios:{},history:[]};
   for (const [i,iface] of stations.entries()) {
     const freq=i?5180:2437;
-    const names = i?['notebook','tablet','media-player','storage']:['sensor','speaker','printer'];
+    const names = i?['notebook','tablet','media-player','storage']:['sensor','speaker','repeater'];
     const signal = i?[-48,-53,-61,-50]:[-55,-62,-58];
     const clients = names.map((hostname,j)=>{
       const id=10+i*10+j;
@@ -53,6 +53,13 @@ function demo(it) {
       associated:count,verifiable:count,reachable:count,arp:count,nd:0,total:0,
       clients:clients.map(c=>c.mac),inhibit:'',complete:true,ipv4:count,cooldown:0};
   }
+  const parent=stats.clients[stations[0]][2];
+  status.config.repeaters={[parent.mac]:''};
+  const children=['lamp','thermostat'].map((hostname,i)=>({
+    mac:'02:00:00:00:fd:0'+(i+1),ip:'192.0.2.'+(81+i),hostname,stale:Boolean(i)
+  }));
+  Object.assign(info.devices[parent.mac],{ip:parent.ip,repeater:{count:children.length,children,uncertain:0}});
+  Object.assign(status.radios[stations[0]],{repeaters:1,downstream:children.length});
   return {stats,info,status};
 }
 

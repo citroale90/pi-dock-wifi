@@ -82,6 +82,30 @@ esac
             with self.subTest(k=k):
                 self.assertNotEqual(self.verify(**{k: bad}), 0)
 
+    def test_upgrade_supervised_141_and_custom_tag(self):
+        for name in ("Dockerfile", "config/entrypoint.sh"):
+            (self.root / name).write_text((ROOT / name).read_text())
+        folder = self.root / "config/wifi"
+        folder.mkdir()
+        (folder / "storage.py").write_text("# previous registry-free version")
+        for image in ("pi-dock-wifi:1.4.1", "local/custom:stable"):
+            compose = (
+                (ROOT / "docker-compose.yml")
+                .read_text()
+                .replace("pi-dock-wifi:1.5.0", image)
+            )
+            (self.root / "docker-compose.yml").write_text(compose)
+            files = prepare_wifi.overlay(self.root)
+            self.assertEqual(
+                files["config/entrypoint.sh"],
+                (ROOT / "config/entrypoint.sh").read_text(),
+            )
+            if image.startswith("local/"):
+                self.assertNotIn("docker-compose.yml", files)
+            else:
+                self.assertIn("image: pi-dock-wifi:1.5.0", files["docker-compose.yml"])
+            self.assertNotIn("config/dhcp/dnsmasq.conf", files)
+
     def test_reject_second_application(self):
         with self.assertRaises(ValueError):
             prepare_wifi.overlay(ROOT)

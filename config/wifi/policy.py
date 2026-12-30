@@ -28,6 +28,8 @@ def metrics(r):
     clients = r["clients"].values()
     return dict(
         associated=r["count"],
+        repeaters=sum("repeater" in c for c in clients),
+        downstream=sum(c.get("repeater", {}).get("count", 0) for c in clients),
         verifiable=sum(bool(c.get("sent")) for c in clients),
         reachable=sum(responded(c) for c in clients),
         arp=sum(bool(c.get("arp")) for c in clients),

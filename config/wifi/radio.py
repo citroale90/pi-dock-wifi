@@ -146,7 +146,7 @@ def stations(host, iw):
     return result
 
 
-def lease_map(path=LEASES):
+def lease_map(path=LEASES, names=None):
     result = []
     if path.is_file():
         with path.open(errors="replace") as f:
@@ -159,16 +159,88 @@ def lease_map(path=LEASES):
                     and fields[0].isdigit()
                     and (int(fields[0]) == 0 or int(fields[0]) > time.time())
                 ):
-                    result.append((fields[1].lower(), fields[2], "lease"))
+                    mac, ip = fields[1].lower(), fields[2]
+                    result.append((mac, ip, "lease"))
+                    if names is not None and len(fields) == 4:
+                        host = (
+                            fields[3].split(maxsplit=1)[0] if fields[3].strip() else ""
+                        )
+                        if re.fullmatch(r"[a-zA-Z0-9._-]{1,128}", host):
+                            names[mac, ip] = host
     return result
 
 
-def resolve(rows, leases, local, fdb, ports, clients):
+def proxy_station(
+    addr, client, fixed, found, claims, learned, direct, repeaters, names
+):
+    # Only the station itself can contribute evidence. Never select one of
+    # several proxied addresses, including IPv6, as a fallback probe target.
+    items = found[addr]
+    leases = {
+        ip for ip, (_, origins) in items.items() if ":" not in ip and "lease" in origins
+    }
+    primary = fixed or (next(iter(leases)) if len(leases) == 1 else None)
+    if (
+        primary not in items
+        or claims[primary] != {addr}
+        or leases - {primary}
+        or any(mac != addr and ip == primary for mac, ip in repeaters.items())
+    ):
+        client["ambiguous"] = True
+        return
+    src, origins = items[primary]
+    client.update(ip=primary, source=src, origin="+".join(sorted(origins)))
+    children = []
+    uncertain = 0
+    lease_counts = {}
+    for ip, (_, origins) in items.items():
+        if ip == primary or ":" in ip or "lease" in origins:
+            continue
+        owners = claims[ip] - {addr}
+        if len(owners) != 1 or ip in repeaters.values():
+            uncertain += 1
+            continue
+        mac = next(iter(owners))
+        # A conflicting neighbor, roaming client or second lease is not a child.
+        if mac not in lease_counts:
+            lease_counts[mac] = sum(
+                "lease" in sources
+                for key, (_, sources) in found[mac].items()
+                if ":" not in key
+            )
+        if (
+            mac in direct
+            or mac in repeaters
+            or learned.get(mac)
+            or found[mac][ip][1] != {"lease"}
+            or lease_counts[mac] != 1
+            or int(mac[:2], 16) & 1
+            or not int(mac.replace(":", ""), 16)
+        ):
+            uncertain += 1
+            continue
+        children.append(
+            dict(
+                ip=ip,
+                mac=mac,
+                hostname=names.get((mac, ip), ""),
+                stale=not any("REACHABLE" in state.split(",") for state in origins),
+            )
+        )
+    children.sort(key=lambda c: ipaddress.IPv4Address(c["ip"]))
+    client["repeater"] = dict(
+        children=children[:64], count=len(children), uncertain=uncertain
+    )
+
+
+def resolve(rows, leases, local, fdb, ports, clients, repeaters=None, names=None):
     nets = [
         ipaddress.ip_interface(a["local"] + "/" + str(a["prefixlen"]))
         for a in local
         if a.get("family") in ("inet", "inet6") and not a.get("tentative")
     ]
+    repeaters = repeaters or {}
+    leases = list(leases)
     claims = collections.defaultdict(set)
     found = collections.defaultdict(dict)
     for row in rows:
@@ -206,6 +278,7 @@ def resolve(rows, leases, local, fdb, ports, clients):
         ):
             learned[row.get("mac", "").lower()].add(row.get("ifname", row.get("dev")))
     for addr, c in clients.items():
+        c.pop("repeater", None)
         c.update(
             ip=None,
             v6=None,
@@ -223,6 +296,19 @@ def resolve(rows, leases, local, fdb, ports, clients):
             pairs=0,
         )
         if learned[addr] != {ports}:
+            continue
+        if addr in repeaters:
+            proxy_station(
+                addr,
+                c,
+                repeaters[addr],
+                found,
+                claims,
+                learned,
+                clients,
+                repeaters,
+                names or {},
+            )
             continue
         items = found[addr]
         ipv4 = [ip for ip in items if ":" not in ip]
@@ -312,7 +398,7 @@ def relevant_kernel():
     return dict(count=len(events), recent=events[-8:])
 
 
-def read_radio(iface):
+def read_radio(iface, repeaters=None):
     r = dict(
         iface=iface,
         state="UNKNOWN",
@@ -378,13 +464,16 @@ def read_radio(iface):
         r.update(clients=clients, count=max(len(clients), r["count"]))
         if r["count"] > 128 or (not clients and r["count"]):
             raise Error("inventory")
+        names = {}
         resolve(
             json.loads(command("ip", "-j", "neigh", "show", "dev", br)),
-            lease_map(),
+            lease_map(names=names) if repeaters else lease_map(),
             bridge["addr_info"],
             json.loads(command("bridge", "-j", "fdb", "show", "br", br)),
             iface,
             clients,
+            repeaters,
+            names,
         )
         r.update(valid=True, error="")
     except Error as ex:
@@ -394,13 +483,26 @@ def read_radio(iface):
     return r
 
 
-def inventory():
-    result = {name: read_radio(name) for name in interfaces()}
+def inventory(repeaters=None):
+    result = {
+        name: read_radio(name, repeaters) if repeaters else read_radio(name)
+        for name in interfaces()
+    }
     counts = collections.Counter(mac for r in result.values() for mac in r["clients"])
     for r in result.values():
         for mac, c in r["clients"].items():
             if counts[mac] != 1:
                 c.update(ip=None, v6=None)
+                c.pop("repeater", None)
+            elif "repeater" in c:
+                group = c["repeater"]
+                remote = [
+                    child for child in group["children"] if not counts[child["mac"]]
+                ]
+                removed = len(group["children"]) - len(remote)
+                group["children"] = remote
+                group["count"] -= removed
+                group["uncertain"] += removed
     return result
 
 

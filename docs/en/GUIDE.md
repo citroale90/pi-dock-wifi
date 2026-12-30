@@ -259,7 +259,7 @@ Every three minutes or so, a stable router logs two independent messages: `[OK] 
 
 ## Updates and shutdown
 
-To upgrade a configured router from 1.0, 1.1, 1.3 or 1.4.0 to **1.4.1**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
+To upgrade a configured router from 1.0, 1.1, 1.3 or 1.4.x to **1.5.0**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
 
 ```sh
 # Official Pi-hole image: the tag remains the one declared in Compose.
@@ -298,3 +298,5 @@ This stops containers without deleting persistent data. Preserve `.env`, deny li
 | Uplink recovery is suspended | `config.json` UUID, interface, expected network/gateway |
 
 Logs can expose names, addresses, queries and credentials: keep them private. Use the [read-only network diagnostics](NETWORK.md#read-only-verification) for firewall analysis.
+
+For optional Proxy ARP repeater support, see the [dashboard setup](DASHBOARD.md#proxy-arp-repeaters).

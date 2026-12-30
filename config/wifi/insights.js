@@ -88,6 +88,34 @@ window.wifiDetails=(()=>{
       finally{submit.disabled=false;}
     };
   }
+  function repeater(x){
+    const sample=data.devices?.[x.mac];
+    if(data.stale||!sample?.repeater||sample.iface!==x.iface||
+       (Number.isFinite(x.age)&&x.age<sample.age))return null;
+    return {...sample.repeater,ip:sample.ip};
+  }
+  function downstream(cell,group){
+    const rows=group?.children||[];
+    const key=JSON.stringify(group);
+    if(cell.proxyKey===key)return;
+    cell.proxyKey=key;
+    cell.proxy.replaceChildren();
+    cell.proxy.hidden=!group;
+    if(!group)return;
+    cell.proxy.append(el('strong',null,t('Client a valle · stima ARP e DHCP','Downstream clients · ARP and DHCP estimate')));
+    const list=el('ul');
+    for(const child of rows){
+      const li=el('li'),identity=child.hostname||child.mac;
+      li.append(el('b',null,identity),el('span',null,child.ip),el('span','pdw-muted',
+        [child.hostname?child.mac:'',child.stale?t('In cache','Cached'):''].filter(Boolean).join(' · ')));
+      list.append(li);
+    }
+    const note=t('Una sola stazione Wi-Fi. La presenza in cache non conferma che il dispositivo sia online.',
+      'One Wi-Fi station. A cached entry does not confirm the device is online.');
+    const extra=group.count>rows.length?' '+t('Mostrati i primi 64.','Showing the first 64.'):'';
+    const unknown=group.uncertain?' '+t('Indirizzi non verificati','Unverified addresses')+' · '+group.uncertain:'';
+    cell.proxy.append(list,el('p','pdw-muted',note+extra+unknown));
+  }
   function populate(cell,x){
     const mac=x.mac;
     const raw=data.devices?.[mac];
@@ -101,8 +129,10 @@ window.wifiDetails=(()=>{
       head.append(cell.source,cell.edit);
       cell.fields=new Map();
       cell.plot=el('div','pdw-plot');
-      cell.grid=grid;cell.append(head,grid,cell.plot);
+      cell.proxy=el('div','pdw-downstream');
+      cell.grid=grid;cell.append(head,cell.proxy,grid,cell.plot);
     }
+    downstream(cell,x.proxy);
     cell.original=x.original;cell.edit.disabled=!data.aliases;
     const src={reservation:'dnsmasq',dhcp:'DHCP',hosts:'hosts'};
     text(cell.source,(src[x.hostname_source]||t('Nome originale','Original name'))+' · '+(x.original||'—'));
@@ -272,5 +302,5 @@ window.wifiDetails=(()=>{
     draw();
   }
   window.addEventListener('DOMContentLoaded',()=>startDashboardPoll(load,15000));
-  return {alias,populate};
+  return {alias,populate,repeater};
 })();

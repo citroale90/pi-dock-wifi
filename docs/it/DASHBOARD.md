@@ -1,6 +1,6 @@
 [← README](../../README.md) · [Installazione](GUIDA.md) · [Watchdog](WATCHDOG.md) · [English](../en/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.4.1
+# Dashboard · Pi-Dock-Wifi 1.5.0
 
 Le schermate usano due radio e sette dispositivi simulati. Il dominio, gli indirizzi della rete di esempio, gli alias e le misure sono fittizi. Apri le immagini per leggere i dettagli.
 
@@ -28,6 +28,19 @@ In **Risorse → Qualità Wi-Fi** scegli una misura e una finestra di 5 minuti, 
 La scheda visibile aggiorna i client circa ogni secondo. Seleziona un nome per vedere segnale, traffico, velocità radio e ultima risposta ARP. Con **Modifica nome** imposti un alias associato al MAC e condiviso tra i browser. Salva il campo vuoto per rimuoverlo. Se il dispositivo cambia MAC privato, il nuovo indirizzo viene trattato separatamente.
 
 Gli alias vengono salvati in `state/wifi/display.json`. Continua a gestire nomi DNS e IP fissi in `config/dhcp/dnsmasq.conf`. Commenti, ordine e prenotazioni rimangono intatti.
+
+## Ripetitori Proxy ARP
+
+Apri **Watchdog Wi-Fi → Ripetitori**. Inserisci il MAC che il router vede associato alla radio, uno per riga. Il primo esempio segue il lease DHCP. Il secondo specifica l’IPv4 principale.
+
+```text
+02:00:00:00:00:01
+02:00:00:00:00:02 192.0.2.10
+```
+
+Sostituisci i dati di esempio con quelli della tua rete. Salva e attendi un campione completo. Apri il nome del ripetitore nella lista dei client per vedere nomi DHCP disponibili, indirizzi e voci **In cache**. La ricerca di un dispositivo a valle mostra la riga del ripetitore. Gli indirizzi senza una corrispondenza sicura compaiono solo nel conteggio **Indirizzi non verificati**.
+
+Il numero di client è una stima. Dipende dai lease attivi e dalle voci ARP presenti sul bridge al momento del campionamento. Un dispositivo silenzioso può sparire e uno disconnesso può restare in cache. Lo stato di raggiungibilità e il tempo ARP riguardano il ripetitore. Per rimuoverlo cancella la riga e salva. [Criteri di verifica](WATCHDOG.md#ripetitori-proxy-arp).
 
 ## Controllare una radio
 

@@ -2,7 +2,7 @@
 #wifiWatch :is(.ww-bar,.ww-head,.ww-actions){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #wifiWatch .ww-bar{margin:12px 0}
 #wifiWatch .ww-bar strong{font-size:1rem}
-#wifiWatch .ww-bar button,#wifiWatch .ww-pill{margin-left:auto}
+#wifiWatch .ww-bar button:first-of-type,#wifiWatch .ww-pill{margin-left:auto}
 #wifiWatch .ww-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,328px),1fr));gap:12px}
 #wifiWatch :is(.ww-card,dialog){padding:15px;min-width:0;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);color:var(--text)}
 #wifiWatch .ww-card{display:flex;flex-direction:column;gap:12px;overflow-wrap:anywhere}

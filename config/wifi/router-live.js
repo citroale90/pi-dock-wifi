@@ -175,9 +175,13 @@ const liveRouter = (() => {
     if(!keys.has(expanded))expanded=null;
     const q=by('searchInput').value.trim().toLowerCase(), filtered=new Map();
     for(const c of clients){
-      if(q&&![c.ip,c.mac,c.hostname,c.iface,details?.alias(c.mac)].some(s=>String(s||'').toLowerCase().includes(q)))continue;
+      const proxy=details?.repeater?.(c);
+      const ip=proxy?.ip||c.ip;
+      const matches=s=>String(s||'').toLowerCase().includes(q);
+      if(q&&![ip,c.mac,c.hostname,c.iface,details?.alias(c.mac)].some(matches)&&
+        !proxy?.children.some(d=>[d.mac,d.ip,d.hostname].some(matches)))continue;
       if(!filtered.has(c.iface))filtered.set(c.iface,[]);
-      filtered.get(c.iface).push({...c,original:c.hostname,hostname:details?.alias(c.mac)||c.hostname});
+      filtered.get(c.iface).push({...c,proxy,ip,ip_source:proxy?'proxy':c.ip_source,original:c.hostname,hostname:details?.alias(c.mac)||c.hostname});
     }
     const total=[...filtered.values()].reduce((s,a)=>s+a.length,0);
     replace(live,q?total+' / '+clients.length:String(total));
@@ -205,13 +209,16 @@ const liveRouter = (() => {
           row.trigger=button('',()=>{
             expanded=expanded===key?null:key;rCT(allC);
           },'pdw-name');
-          row.children[1].append(row.trigger);
+          row.badge=el('small','pdw-proxy');
+          row.children[1].append(row.trigger,row.badge);
           g.rows.set(x.mac,row);
         }
         const cells=row.children;
         if(row.prevIp!==x.ip+'|'+x.ip_source){
           cells[0].innerHTML=clientIpLabel(x);row.prevIp=x.ip+'|'+x.ip_source;
         }
+        row.badge.hidden=!x.proxy;
+        replace(row.badge,x.proxy?tr('Ripetitore','Repeater')+' · '+x.proxy.count+' '+tr('client',x.proxy.count===1?'client':'clients'):'');
         row.trigger.setAttribute('aria-expanded',String(key===expanded));
         row.trigger.title=tr('Dettagli e nome visualizzato','Details and display name');
         replace(row.trigger,x.hostname||tr('Nome non comunicato','No hostname'));

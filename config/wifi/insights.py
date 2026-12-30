@@ -198,6 +198,9 @@ def snapshot(r, previous, seconds, old_clients, known, now):
                 "arp_ms",
             )
         }
+        # observations.json lives in /run. Never add child identities to the archive.
+        if "repeater" in c:
+            p["repeater"] = c["repeater"]
         p["iface"] = r["iface"]
         p["power"] = (
             bool(c.get("sleep")) if c.get("sleep") or c.get("ps_known") else None

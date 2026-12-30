@@ -1,6 +1,6 @@
 [← README](../../README.en.md) · [Setup](GUIDE.md) · [Watchdog](WATCHDOG.md) · [Italiano](../it/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.4.1
+# Dashboard · Pi-Dock-Wifi 1.5.0
 
 The screenshots use two simulated radios and seven example clients. Network addresses, names and measurements are synthetic. Open the images for a closer look.
 
@@ -28,6 +28,19 @@ Under **Resources → Wi-Fi quality**, select a metric and a range of 5 minutes,
 The visible tab refreshes clients about once a second. Choose a name to inspect signal, traffic, radio rates and the last ARP reply. **Edit name** saves a MAC-based alias shared across browsers. Save an empty name to remove it. A new private MAC is treated as a separate device.
 
 Aliases are saved in `state/wifi/display.json`. Continue managing DNS names and fixed addresses in `config/dhcp/dnsmasq.conf`. The dashboard preserves comments, order and reservations.
+
+## Proxy ARP repeaters
+
+Open **Watchdog Wi-Fi → Repeaters**. Enter the Wi-Fi MAC associated with the AP, one per line. The first example follows DHCP. The second specifies the primary IPv4 address.
+
+```text
+02:00:00:00:00:01
+02:00:00:00:00:02 192.0.2.10
+```
+
+Replace the examples with local values. Save and wait for a complete sample. Open the repeater name in the client list to view available DHCP names, addresses and **Cached** entries. Searching for a downstream device returns its parent row. Addresses with insufficient evidence appear only in the **Unverified addresses** count.
+
+The count is an estimate based on valid leases and bridge ARP entries at sampling time. Quiet devices can disappear and disconnected devices may remain cached. Reachability and ARP latency refer to the repeater. Delete its line and save to remove it. See [verification rules](WATCHDOG.md#proxy-arp-repeaters).
 
 ## Check a radio
 

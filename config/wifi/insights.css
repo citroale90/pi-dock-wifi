@@ -63,3 +63,9 @@ html{scroll-padding-top:64px}
   .pdw-new{animation:pdw-arrival 1.8s ease-out}
   @keyframes pdw-arrival{from{background:var(--accent-light)}to{background:transparent}}
 }
+
+.pdw-proxy:not([hidden]){display:block;color:var(--text-muted);font-size:.76rem;white-space:normal;overflow-wrap:anywhere}
+.pdw-downstream:not([hidden]){margin:10px 0;padding:10px;border-left:3px solid var(--primary);background:var(--bg-card);border-radius:8px}
+.pdw-downstream ul{margin:5px 0;list-style:none;padding:0}
+.pdw-downstream li{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:4px;padding:7px 0;border-bottom:1px solid var(--border)}
+.pdw-downstream p{margin:5px 0 0;font-size:.77rem}
