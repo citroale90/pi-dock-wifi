@@ -46,8 +46,8 @@
     return b;
   };
   const bar=el('div',null,'ww-bar'), grid=el('div',null,'ww-grid');
-  const status=el('span'), info=el('p',null,'ww-message'), history=el('details');
-  const log=el('ol'), dialog=el('dialog'), title=el('h3');
+  const status=el('span'), info=el('p',null,'ww-message');
+  const dialog=el('dialog'), title=el('h3');
   const settings=button(t('Impostazioni','Settings'),configure);
   const proxies=button(t('Ripetitori','Repeaters'),configureProxies);
   const close=button(t('Annulla','Cancel'),()=>dialog.close());
@@ -57,8 +57,11 @@
   title.id='ww-title';
   dialog.setAttribute('aria-labelledby',title.id);
   bar.append(el('strong','Watchdog Wi-Fi'),status,settings,proxies);
-  history.append(el('summary',t('Storico interventi','Recovery history')),log);
-  root.append(bar,grid,info,history,dialog);
+  const history=window.wifiDetails?.historyPanel?.(t('Storico interventi','Recovery history'),
+    [t('Data e ora','Date and time'),t('Esito','Outcome'),'Radio',t('Dettagli','Details')],
+    t('Nessun intervento registrato','No interventions recorded'));
+  root.append(bar,grid,info,dialog);
+  if(history)info.after(history.panel);
   let snapshot,waiting,loading=false;
   async function send(data) {
     notice.textContent='';
@@ -256,9 +259,10 @@
       const index=[...grid.querySelectorAll('button')].indexOf(document.activeElement);
       grid.replaceChildren(...(cards.length?cards:[el('p',s.config.mode==='off'?msg('off'):msg('unavailable'))]));
       if(index>=0)grid.querySelectorAll('button')[index]?.focus({preventScroll:true});
-      log.replaceChildren(...(s.history||[]).map(h=>el('li',[fmt(h.at),h.iface,msg(h.reason),msg(h.result),
-        h.duration+' s',h.returned+' '+t('raggiungibili','reachable')].join(' · '))));
-      if(!log.childElementCount)log.append(el('li',t('Nessun intervento registrato','No interventions recorded')));
+      history?.render((s.history||[]).map(h=>({
+        at:h.at,label:msg(h.result),radio:h.iface,
+        detail:[msg(h.reason),h.duration+' s',h.returned+' '+t('raggiungibili','reachable')].join(' · ')
+      })));
       if(waiting&&s.last_request?.id===waiting){info.textContent=msg(s.last_request.result);waiting=null;}
     }catch{
       status.textContent=msg('unavailable');settings.disabled=proxies.disabled=true;grid.replaceChildren();

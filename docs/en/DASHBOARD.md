@@ -67,6 +67,12 @@ Open port `8888` on the management network and sign in with the configured dashb
 
 ## Check logs
 
+Use the triangle to the left of each heading to expand these lists. All three tables follow the **Connected Clients** layout. On phones, details appear below the name or outcome.
+
+- **Known devices** shows when each device was last seen. Search by name or MAC address and select a name to edit its alias.
+- **Recovery history** in the watchdog shows the outcome, radio, reason, duration and number of clients that responded again.
+- **Wi-Fi events** under **System Log** lets you filter by radio, event, severity and device. When filtering, the counter shows matches out of the total.
+
 From the Compose directory, use the command for your engine under the same account and project used for startup.
 
 ```sh

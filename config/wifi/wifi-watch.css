@@ -24,8 +24,7 @@
 #wifiWatch button{min-height:38px;padding:7px 12px;font:inherit}
 #wifiWatch button:disabled{opacity:.5;cursor:not-allowed}
 #wifiWatch .ww-primary{background:var(--accent);color:var(--bg-card)}
-#wifiWatch summary{cursor:pointer;color:var(--accent);padding:11px 0}
-#wifiWatch ol{padding-left:22px;max-height:210px;overflow:auto;line-height:1.7}
+#wifiWatch .pdw-scroll{max-height:210px}
 #wifiWatch dialog{margin:auto;box-sizing:border-box;width:min(490px,94vw);max-height:90dvh;overflow:auto}
 #wifiWatch dialog::backdrop{background:#0b182c88}
 #wifiWatch dialog :is(h3,p,pre){margin:0 0 14px}

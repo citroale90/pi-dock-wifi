@@ -67,6 +67,12 @@ Apri la dashboard dalla rete di amministrazione sulla porta `8888` e usa la pass
 
 ## Verificare i log
 
+Usa il triangolo a sinistra del titolo per aprire i tre elenchi. Le tabelle seguono lo stile di **Client connessi**. Su telefono i dettagli passano sotto il nome o l’esito.
+
+- **Dispositivi conosciuti** mostra l’ultima attività registrata. Cerca un nome o un MAC e seleziona il nome per modificare l’alias.
+- **Storico interventi** nel watchdog mostra esito, radio, motivo, durata e numero di client tornati raggiungibili.
+- **Eventi Wi-Fi** in **Log di sistema** permette di filtrare per radio, evento, gravità e dispositivo. Durante la ricerca il contatore mostra le corrispondenze sul totale.
+
 Dalla directory Compose usa il comando del tuo motore con lo stesso utente e progetto usati per l’avvio.
 
 ```sh

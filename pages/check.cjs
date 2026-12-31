@@ -121,16 +121,26 @@ async function main() {
         assert.equal(await cards.first().locator('button').first().isEnabled(),true);
         await page.evaluate(()=>{window.rP=false});
         const events=page.locator('.pdw-events');
-        const framed=box=>{
-          const css=getComputedStyle(box);
-          return ['Top','Right','Bottom','Left'].every(side=>{
-            const edge='border'+side;
-            return css[edge+'Style']==='solid' && parseFloat(css[edge+'Width'])>=1
-              && css[edge+'Color']===css.borderTopColor && css[edge+'Color']!==css.backgroundColor;
-          });
-        };
-        assert(await events.evaluate(framed),lang+' closed event panel border');
-        await events.locator('summary').click();
+        const histories=page.locator('details.pdw-history');
+        assert.equal(await histories.count(),3);
+        for(const section of await histories.all()){
+          const title=section.locator('summary'),card=section.locator(':scope > .chart-container');
+          assert.equal(await card.count(),1);
+          assert(await card.isHidden());
+          assert(await title.evaluate(node=>{
+            const css=getComputedStyle(node);
+            return css.display==='list-item' && css.listStyleType!=='none'
+              && getComputedStyle(node.parentElement).backgroundColor==='rgba(0, 0, 0, 0)';
+          }),lang+' native disclosure');
+          await title.click();
+          await card.waitFor();
+          await card.locator('tbody tr').first().waitFor();
+          assert.equal(await card.locator('th[scope=col]').count(),4);
+          await title.press('Enter');
+          assert(await card.isHidden());
+          await title.press('Enter');
+          await card.waitFor();
+        }
         await events.locator('.pdw-logrow').first().waitFor();
         const severity=events.locator('select').nth(2);
         await severity.selectOption('warning');
@@ -138,20 +148,34 @@ async function main() {
         await severity.selectOption('');
         for(const width of [1280,777,390,320]){
           await page.setViewportSize({width,height:844});
+          await page.mouse.move(0,0);
           assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' overflow '+width);
-          assert(await events.evaluate(framed),lang+' open event panel border '+width);
-          assert(await events.evaluate(box=>{
-            const bg=node=>getComputedStyle(node).backgroundColor;
-            return bg(box)===bg(document.querySelector('#logOutput').parentElement)
-              && bg(box)!==bg(document.body)
-              && [...box.querySelectorAll('div,span,strong,time,summary')].every(n=>!n.clientWidth||n.scrollWidth<=n.clientWidth+1);
-          }),lang+' event panel '+width);
+          assert(await histories.evaluateAll(sections=>{
+            const chart=getComputedStyle(document.querySelector('#wifiChart').closest('.chart-container'));
+            const clients=document.querySelector('#clientTables table');
+            const props=['backgroundColor','border','borderRadius','padding','boxShadow'];
+            return sections.every(section=>{
+              const card=getComputedStyle(section.querySelector(':scope > .chart-container'));
+              return props.every(key=>card[key]===chart[key]) &&
+                ['th','td'].every(tag=>getComputedStyle(section.querySelector(tag)).backgroundColor===
+                  getComputedStyle(clients.querySelector(tag)).backgroundColor) &&
+                [...section.querySelectorAll('div,span,strong,summary,table,td,button')].every(n=>!n.clientWidth||n.scrollWidth<=n.clientWidth+1);
+            });
+          }),lang+' history cards match traffic '+width);
           if(process.env.PREVIEW_DIR) {
             await page.evaluate(()=>window.scrollTo(0,0));
             await page.screenshot({path:path.join(process.env.PREVIEW_DIR,'wifi-'+lang+'-'+width+'.png')});
           }
         }
-        console.log(lang,'OK: clients, radios, charts, watchdog recovery, WPS, logs, Pi-hole, terminal, 4 sizes');
+        for(const input of await histories.locator('input[type=search]').all()){
+          const section=input.locator('xpath=ancestor::details[1]');
+          await input.fill('zz_no_results');
+          await section.locator('.pdw-scroll p').waitFor();
+          assert(await section.locator('table').isHidden());
+          await input.fill('');
+          await section.locator('tbody tr').first().waitFor();
+        }
+        console.log(lang,'OK: clients, radios, charts, watchdog recovery, WPS, logs, Pi-hole, terminal, 3 history panels, 4 sizes');
         if(lang==='it'){
           await page.goto(url.href);
           await page.locator('html[lang=it] #languageSelect').waitFor();

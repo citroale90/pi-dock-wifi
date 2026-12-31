@@ -260,12 +260,38 @@ window.wifiDetails=(()=>{
     }
   }
 
-  const history=el('details','pdw-history'),historyRows=el('div','pdw-scroll'),historyBar=el('div','pdw-controls');
+  // Use the traffic chart frame and the connected clients table for all histories.
+  function historyPanel(title,columns,emptyText,controls){
+    const panel=el('details','pdw-history'),card=el('div','chart-container');
+    const scroll=el('div','pdw-scroll'),table=el('table'),head=table.createTHead().insertRow();
+    const body=table.createTBody(),empty=el('p','pdw-muted',emptyText);
+    table.setAttribute('aria-label',title);
+    for(const label of columns){
+      const th=el('th',null,label);th.scope='col';head.append(th);
+    }
+    if(controls)card.append(controls);
+    scroll.append(table,empty);card.append(scroll);
+    panel.append(el('summary',null,title),card);
+    function render(rows){
+      table.hidden=!rows.length;empty.hidden=!!rows.length;
+      body.replaceChildren(...rows.map(({at,label,radio,detail,kind,severity})=>{
+        const row=el('tr','pdw-logrow');
+        if(kind)row.dataset.kind=kind;
+        if(severity)row.dataset.severity=severity;
+        for(const value of [stamp(at),label,radio,detail])row.insertCell().append(value||'—');
+        return row;
+      }));
+    }
+    return {panel,render};
+  }
+  const historyBar=el('div','pdw-controls');
   const knownSearch=el('input');knownSearch.type='search';knownSearch.placeholder=t('Nome o MAC','Name or MAC');
   knownSearch.setAttribute('aria-label',knownSearch.placeholder);
   const retention=button(t('Conservazione','Retention'),()=>edit(null));retention.disabled=true;
   historyBar.append(knownSearch,retention);
-  history.append(el('summary',null,t('Dispositivi conosciuti','Known devices')),historyBar,historyRows);
+  const {panel:history,render:showKnown}=historyPanel(t('Dispositivi conosciuti','Known devices'),
+    [t('Ultima attività','Last seen'),t('Dispositivo','Device'),'Radio','MAC'],
+    t('Nessun dispositivo','No devices'),historyBar);
   sections.get('stations').append(history);
   function drawKnown(){
     if(!history.open)return;
@@ -274,31 +300,28 @@ window.wifiDetails=(()=>{
     for(const mac of new Set([...Object.keys(data.known||{}),...Object.keys(data.aliases||{})])){
       const device=data.known?.[mac]||{};
       if(q&&![mac,alias(mac),device.hostname].some(s=>s?.toLowerCase().includes(q)))continue;
-      const item=el('div','pdw-logrow');
       const link=button(name(mac),()=>edit(mac,device.hostname),'pdw-link');
-      const title=[mac,device.iface,stamp(device.seen)].filter(Boolean);
-      item.append(link,el('small','pdw-muted',title.join(' · ')));
-      rows.push(item);
+      rows.push({at:device.seen,label:link,radio:device.iface,detail:mac});
     }
-    historyRows.replaceChildren(...(rows.length?rows:[el('p','pdw-muted',t('Nessun dispositivo','No devices'))]));
+    showKnown(rows);
   }
   history.ontoggle=knownSearch.oninput=drawKnown;
-  const events=el('details','pdw-history pdw-events log-box'),filters=el('div','pdw-controls'),eventRows=el('div','pdw-scroll');
+  const filters=el('div','pdw-controls');
   const level=select(t('Gravità','Severity'),[['',t('Tutti i livelli','All levels')],['info','Info'],['warning',t('Avvisi','Warnings')],['error',t('Errori','Errors')]]);
   const radioFilter=select('Radio',[['',t('Tutte le radio','All radios')]]);
   const type=select(t('Evento','Event'),[['',t('Tutti gli eventi','All events')]]);
   const query=el('input');query.type='search';query.placeholder=knownSearch.placeholder;
   query.setAttribute('aria-label',query.placeholder);
   filters.append(radioFilter,type,level,query);
-  const heading=el('summary',null,t('Eventi Wi-Fi','Wi-Fi events')),count=el('span','pdw-clients');
-  const columns=el('div','pdw-event-head');
-  for(const label of [t('Data e ora','Date and time'),t('Evento','Event'),'Radio',t('Dispositivo o dettaglio','Device or detail')])
-    columns.append(el('span',null,label));
-  heading.append(count);
-  events.append(heading,filters,columns,eventRows);
+  const count=el('span','pdw-clients');
+  const {panel:events,render:showEvents}=historyPanel(t('Eventi Wi-Fi','Wi-Fi events'),
+    [t('Data e ora','Date and time'),t('Evento','Event'),'Radio',t('Dispositivo o dettaglio','Device or detail')],
+    t('Nessun evento','No events'),filters);
+  events.classList.add('pdw-events');
+  events.querySelector('summary').append(count);
   const logSec=sections.get('log');logSec.querySelector('.section-title').after(events);
   function drawEvents(){
-    if(!events.open){text(count,String(data.events?.length||0));return;}
+    if(!events.open)return;
     const location=id=>id?.includes(':')?name(id):id;
     const stream=data.events||[],q=query.value.trim().toLowerCase();
     for(const [sel,key] of [[radioFilter,'iface'],[type,'kind']]){
@@ -315,16 +338,13 @@ window.wifiDetails=(()=>{
       if((radioFilter.value&&![e.iface,e.origin].includes(radioFilter.value))||
           (type.value&&type.value!==e.kind)||(level.value&&level.value!==e.severity)||
           (q&&![e.mac,name(e.mac),data.known?.[e.mac]?.hostname].some(s=>s?.toLowerCase().includes(q))))continue;
-      const item=el('div','pdw-logrow');item.dataset.severity=e.severity;
-      item.dataset.kind=e.kind;
       const path=e.origin?location(e.origin)+' → '+location(e.iface):location(e.iface);
       const detail=[name(e.mac),describe(e.reason),describe(e.hold)].filter(Boolean).join(' · ');
-      item.append(el('time',null,stamp(e.at)),el('strong',null,kinds[e.kind]||e.kind),
-        el('span','pdw-event-radio',path),el('span','pdw-event-detail',detail||'—'));
-      rows.push(item);
+      rows.push({at:e.at,kind:e.kind,severity:e.severity,
+        label:el('strong',null,kinds[e.kind]||e.kind),radio:path,detail});
     }
     text(count,rows.length===stream.length?String(rows.length):rows.length+' / '+stream.length);
-    eventRows.replaceChildren(...(rows.length?rows:[el('p','pdw-muted',t('Nessun evento','No events'))]));
+    showEvents(rows);
   }
   events.ontoggle=query.oninput=radioFilter.onchange=type.onchange=level.onchange=drawEvents;
   function draw(){
@@ -350,5 +370,5 @@ window.wifiDetails=(()=>{
   }
   window.addEventListener('pdw:refresh',load);
   window.addEventListener('DOMContentLoaded',()=>startDashboardPoll(load,15000));
-  return {alias,populate,repeater};
+  return {alias,populate,repeater,historyPanel};
 })();
