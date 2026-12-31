@@ -120,9 +120,32 @@ async function main() {
         assert.equal(await cards.first().locator('button').last().isDisabled(),true);
         assert.equal(await cards.first().locator('button').first().isEnabled(),true);
         await page.evaluate(()=>{window.rP=false});
+        const events=page.locator('.pdw-events');
+        const framed=box=>{
+          const css=getComputedStyle(box);
+          return ['Top','Right','Bottom','Left'].every(side=>{
+            const edge='border'+side;
+            return css[edge+'Style']==='solid' && parseFloat(css[edge+'Width'])>=1
+              && css[edge+'Color']===css.borderTopColor && css[edge+'Color']!==css.backgroundColor;
+          });
+        };
+        assert(await events.evaluate(framed),lang+' closed event panel border');
+        await events.locator('summary').click();
+        await events.locator('.pdw-logrow').first().waitFor();
+        const severity=events.locator('select').nth(2);
+        await severity.selectOption('warning');
+        assert.equal(await events.locator('.pdw-logrow').count(),1);
+        await severity.selectOption('');
         for(const width of [1280,777,390,320]){
           await page.setViewportSize({width,height:844});
           assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' overflow '+width);
+          assert(await events.evaluate(framed),lang+' open event panel border '+width);
+          assert(await events.evaluate(box=>{
+            const bg=node=>getComputedStyle(node).backgroundColor;
+            return bg(box)===bg(document.querySelector('#logOutput').parentElement)
+              && bg(box)!==bg(document.body)
+              && [...box.querySelectorAll('div,span,strong,time,summary')].every(n=>!n.clientWidth||n.scrollWidth<=n.clientWidth+1);
+          }),lang+' event panel '+width);
           if(process.env.PREVIEW_DIR) {
             await page.evaluate(()=>window.scrollTo(0,0));
             await page.screenshot({path:path.join(process.env.PREVIEW_DIR,'wifi-'+lang+'-'+width+'.png')});

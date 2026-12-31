@@ -4,13 +4,13 @@
 
 ### Italiano
 
-- [Diagnostica di rete](docs/it/DASHBOARD.md#diagnostica-di-rete) in Risorse, traffico per dispositivo e risultati definitivi dei controlli manuali. Riutilizza supervisore, storico e sessione del pannello. Demo aggiornata in entrambe le lingue.
+- [Diagnostica di rete](docs/it/DASHBOARD.md#diagnostica-di-rete) in Risorse, traffico per dispositivo e risultati definitivi dei controlli manuali. Riutilizza supervisore, storico e sessione del pannello. Eventi Wi-Fi in un riquadro dedicato con filtri, indicatori e righe adattive. Demo aggiornata in entrambe le lingue.
 - Un solo `router.conf` per i controlli aggiuntivi, cinque copie e prova con conferma entro 120 secondi. [Regole facoltative](docs/it/RETE.md#controlli-facoltativi) separate, TLS, reti ammesse, sonde e seconda WAN su richiesta.
 - Profili offline per hostapd e dnsmasq. La build completa include WNM e FT. Il Compose di esempio separa le variabili per servizio e mostra come dimensionare il limite Pi-hole. L’aggiornamento selettivo conserva le configurazioni locali.
 
 ### English
 
-- [Network diagnostics](docs/en/DASHBOARD.md#network-diagnostics) under Resources, per-device usage and final manual check results. Reuses the supervisor, history and dashboard session. Updated the demo in both languages.
+- [Network diagnostics](docs/en/DASHBOARD.md#network-diagnostics) under Resources, per-device usage and final manual check results. Reuses the supervisor, history and dashboard session. Wi-Fi events have a dedicated panel with filters, status indicators and responsive rows. Updated the demo in both languages.
 - One `router.conf` for additional controls, five backups and a 120-second confirmation window. Separate [optional rules](docs/en/NETWORK.md#optional-controls), TLS, access restrictions, probes and secondary uplink.
 - Offline hostapd and dnsmasq profiles. Full builds include WNM and FT. The example Compose scopes variables by service and illustrates Pi-hole rate limits. Selective upgrades preserve local configuration.
 

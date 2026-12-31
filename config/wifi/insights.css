@@ -41,9 +41,45 @@ html{scroll-padding-top:64px}
 .pdw-choices input,.pdw-order input{accent-color:var(--accent);width:18px;height:18px;flex-shrink:0}
 .pdw-scroll{overflow:auto;max-height:300px;overscroll-behavior:contain}
 .pdw-logrow{border-bottom:1px solid var(--border);padding:8px 6px}
-.pdw-logrow[data-severity]{justify-content:flex-start;column-gap:13px;border-left:3px solid var(--border)}
-.pdw-logrow[data-severity=error]{border-left-color:var(--danger)}
-.pdw-logrow[data-severity=warning]{border-left-color:var(--warning)}
+/* Wi-Fi events share the system log card and both dashboard themes. */
+.pdw-events{
+  margin:0 0 14px;padding:0;color:var(--text);box-shadow:var(--shadow-sm);
+  border:1px solid var(--text-muted);
+  border-color:color-mix(in srgb,var(--text-muted) 80%,var(--bg-card));
+}
+.pdw-events summary{display:flex;align-items:center;gap:6px;list-style:none;padding:13px 16px;font-size:.9rem;color:var(--text)}
+.pdw-events summary::-webkit-details-marker{display:none}
+.pdw-events summary:after{content:"";width:7px;height:7px;margin-left:auto;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pdw-events[open] summary:after{transform:rotate(225deg)}
+.pdw-events .pdw-controls{margin:0;padding:0 16px 14px}
+.pdw-events .pdw-controls :is(select,input){background:var(--bg-card);border-color:color-mix(in srgb,var(--text-muted) 68%,var(--bg-card))}
+.pdw-events input::placeholder{color:var(--text-muted);opacity:1}
+.pdw-events :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pdw-event-head,.pdw-events .pdw-logrow{display:grid;grid-template-columns:8rem 11rem minmax(7rem,1fr) minmax(10rem,2fr);gap:12px;padding:10px 16px;line-height:1.45}
+.pdw-event-head{background:var(--accent-light);color:var(--accent);font-size:.73rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.pdw-events .pdw-logrow:last-child{border-bottom:0}
+.pdw-events .pdw-logrow:hover{background:var(--bg-card-hover)}
+.pdw-events time{font-variant-numeric:tabular-nums;color:var(--text-muted);font-size:.78rem}
+.pdw-events strong{display:flex;align-items:center;gap:8px;font-weight:600}
+.pdw-events strong:before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--mark,var(--accent))}
+.pdw-events :is([data-kind=HEALTHY],[data-kind=join]){--mark:var(--success)}
+.pdw-events [data-kind=leave]{--mark:var(--text-muted)}
+.pdw-events [data-kind=roam]{--mark:#9461df}
+.pdw-events [data-severity=warning]{--mark:var(--warning)}
+.pdw-events [data-severity=error]{--mark:var(--danger)}
+.pdw-event-radio{color:var(--accent);font-weight:500}
+.pdw-events .pdw-scroll p{padding:18px;text-align:center}
+@media(max-width:760px){
+  .pdw-events summary{padding:12px}
+  .pdw-events .pdw-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 12px 12px}
+  .pdw-events .pdw-controls :is(select,input){width:100%;min-height:40px;padding-inline:6px}
+  .pdw-event-head{display:none}
+  .pdw-events .pdw-scroll{border-top:1px solid var(--border)}
+  .pdw-events .pdw-logrow{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:4px 8px;padding:10px 12px;align-items:start}
+  .pdw-events time{grid-area:1/2;text-align:right;font-size:.72rem}
+  .pdw-event-radio{grid-area:2/2;text-align:right}
+  .pdw-event-detail{grid-area:2/1}
+}
 #clientTables .pdw-expanded td{grid-column:1/-1;min-width:0;word-break:normal}
 #clientTables td:nth-child(2){max-width:18rem;white-space:normal;overflow-wrap:anywhere}
 @media(min-width:681px){#clientTables table{width:100%;table-layout:fixed}#clientTables th:nth-child(1){width:24%}#clientTables th:nth-child(3){width:26%}#clientTables th:nth-child(4){width:21%}#clientTables td{white-space:normal;overflow-wrap:anywhere}}

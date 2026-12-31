@@ -283,17 +283,22 @@ window.wifiDetails=(()=>{
     historyRows.replaceChildren(...(rows.length?rows:[el('p','pdw-muted',t('Nessun dispositivo','No devices'))]));
   }
   history.ontoggle=knownSearch.oninput=drawKnown;
-  const events=el('details','pdw-history'),filters=el('div','pdw-controls'),eventRows=el('div','pdw-scroll');
+  const events=el('details','pdw-history pdw-events log-box'),filters=el('div','pdw-controls'),eventRows=el('div','pdw-scroll');
   const level=select(t('Gravità','Severity'),[['',t('Tutti i livelli','All levels')],['info','Info'],['warning',t('Avvisi','Warnings')],['error',t('Errori','Errors')]]);
   const radioFilter=select('Radio',[['',t('Tutte le radio','All radios')]]);
   const type=select(t('Evento','Event'),[['',t('Tutti gli eventi','All events')]]);
   const query=el('input');query.type='search';query.placeholder=knownSearch.placeholder;
   query.setAttribute('aria-label',query.placeholder);
   filters.append(radioFilter,type,level,query);
-  events.append(el('summary',null,t('Eventi Wi-Fi','Wi-Fi events')),filters,eventRows);
+  const heading=el('summary',null,t('Eventi Wi-Fi','Wi-Fi events')),count=el('span','pdw-clients');
+  const columns=el('div','pdw-event-head');
+  for(const label of [t('Data e ora','Date and time'),t('Evento','Event'),'Radio',t('Dispositivo o dettaglio','Device or detail')])
+    columns.append(el('span',null,label));
+  heading.append(count);
+  events.append(heading,filters,columns,eventRows);
   const logSec=sections.get('log');logSec.querySelector('.section-title').after(events);
   function drawEvents(){
-    if(!events.open)return;
+    if(!events.open){text(count,String(data.events?.length||0));return;}
     const location=id=>id?.includes(':')?name(id):id;
     const stream=data.events||[],q=query.value.trim().toLowerCase();
     for(const [sel,key] of [[radioFilter,'iface'],[type,'kind']]){
@@ -311,9 +316,14 @@ window.wifiDetails=(()=>{
           (type.value&&type.value!==e.kind)||(level.value&&level.value!==e.severity)||
           (q&&![e.mac,name(e.mac),data.known?.[e.mac]?.hostname].some(s=>s?.toLowerCase().includes(q))))continue;
       const item=el('div','pdw-logrow');item.dataset.severity=e.severity;
-      const title=[e.origin?location(e.origin)+' → '+location(e.iface):location(e.iface),kinds[e.kind]||e.kind,name(e.mac),describe(e.reason),describe(e.hold)];
-      item.append(el('small','pdw-muted',stamp(e.at)),el('span',null,title.filter(Boolean).join(' · ')));rows.push(item);
+      item.dataset.kind=e.kind;
+      const path=e.origin?location(e.origin)+' → '+location(e.iface):location(e.iface);
+      const detail=[name(e.mac),describe(e.reason),describe(e.hold)].filter(Boolean).join(' · ');
+      item.append(el('time',null,stamp(e.at)),el('strong',null,kinds[e.kind]||e.kind),
+        el('span','pdw-event-radio',path),el('span','pdw-event-detail',detail||'—'));
+      rows.push(item);
     }
+    text(count,rows.length===stream.length?String(rows.length):rows.length+' / '+stream.length);
     eventRows.replaceChildren(...(rows.length?rows:[el('p','pdw-muted',t('Nessun evento','No events'))]));
   }
   events.ontoggle=query.oninput=radioFilter.onchange=type.onchange=level.onchange=drawEvents;

@@ -53,6 +53,11 @@ function demo(it) {
       associated:count,verifiable:count,reachable:count,arp:count,nd:0,total:0,
       clients:clients.map(c=>c.mac),inhibit:'',complete:true,ipv4:count,cooldown:0};
   }
+  info.events.unshift(
+    {kind:'HEALTHY',severity:'info',iface:stations[1],reason:'responses',at:at-52},
+    {kind:'SUSPECT',severity:'warning',iface:stations[1],reason:'arp_pattern',at:at-82},
+    {kind:'join',severity:'info',iface:stations[0],mac:stats.clients[stations[0]][0].mac,at:at-5566}
+  );
   const parent=stats.clients[stations[0]][2];
   status.config.repeaters={[parent.mac]:''};
   status.repeater_api={[parent.mac]:'/clients'};
