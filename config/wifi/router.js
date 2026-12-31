@@ -9,6 +9,9 @@ window.addEventListener('DOMContentLoaded',()=>{
     wifi:t('Radio Wi-Fi in difficoltà','Wi-Fi radio issue'),bridge:t('Bridge non operativo','Bridge down'),
     ethernet:t('Collegamento Ethernet assente','Ethernet link down'),route:t('Rotta primaria mancante','Primary route missing'),
     dhcp:t('DHCP locale non rilevato','Local DHCP missing'),dns:t('DNS locale senza risposta valida','Local DNS check failed'),
+    lookup:t('Nome di prova non risolto','Test name did not resolve'),
+    modem:t('Verifica del servizio modem fallita','Modem service check failed'),
+    latency:t('Latenza WAN elevata per tre misure','High WAN latency for three samples'),
     pihole:t('Verifica Pi-hole fallita','Pi-hole check failed'),mobile:t('Modem senza IPv4','Modem has no IPv4'),
     upstream:t('Sonde del modem senza risposta','Modem probes unanswered'),slow:t('Linea mobile degradata','Mobile connection degraded'),
     gateway:t('Gateway senza risposta ICMP','No ICMP reply from gateway'),probes:t('Sonde WAN senza risposta','WAN probes unanswered'),
@@ -72,7 +75,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   sections.get('overview').append(panel);
   const api='/cgi-bin/wifi.sh',inputs={},clock=seconds=>new Date(seconds*1000).toLocaleString();
   let view,dirty=false,sending=false,serial=0;
-  const labels={wifi:'Wi-Fi',bridge:'Bridge',ethernet:'Ethernet',dhcp:'DHCP',dns:'DNS',pihole:'Pi-hole',route:t('Rotta WAN','WAN route'),
+  const labels={wifi:'Wi-Fi',bridge:'Bridge',ethernet:'Ethernet',dhcp:'DHCP',dns:'dnsmasq',pihole:'Pi-hole',lookup:t('Risoluzione DNS','DNS lookup'),route:t('Rotta WAN','WAN route'),
     gateway:'Gateway',modem:t('API modem','Modem API'),internet:'Internet',secondary:t('Riserva','Backup')};
   const intro=t('Modifica solo router.conf. La configurazione originale rimane intatta.',
     'Only router.conf changes. Original configuration files stay intact.');
@@ -104,7 +107,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   field('interval',t('Intervallo in secondi','Interval in seconds'));
   field('probes','ICMP',null,'192.0.2.10,192.0.2.11');
   field('lookup',t('Nome da risolvere','DNS lookup'),null,'example.org');
-  field('modem',t('API sul gateway','Gateway API'),null,'80/api/router-link');
+  field('modem',t('Modem · API o TCP','Modem · API or TCP'),null,'443/tcp');
   field('backup',t('Seconda WAN','Secondary WAN'),null,'eth1');
   field('failover',t('Commutazione automatica','Automatic failover'),yn);
   copies.setAttribute('aria-label',t('Copie di router.conf','Backups of router.conf'));
@@ -123,13 +126,15 @@ window.addEventListener('DOMContentLoaded',()=>{
   function render(v){
     const d=v.diagnostics||{},old=!d.at||Date.now()/1000-d.at>Math.max(120,Number(v.config.interval)*2);
     status.textContent=d.at?(old?t('Dati scaduti','Stale data'):new Date(d.at*1000).toLocaleTimeString()):t('In attesa','Waiting');
-    const checks=d.checks||{};
+    const checks=d.checks||{},c=v.config;
+    const disabled={internet:!c.probes,secondary:!c.backup||!c.probes,lookup:!c.lookup,modem:!c.modem};
+    labels.modem=c.modem?.endsWith('/tcp')?'Modem TCP':t('API modem','Modem API');
     summary(v,d,old);
     grid.replaceChildren(...Object.entries(labels).map(([k,name])=>{
       const expired=k==='modem'&&d.link?.at&&Date.now()/1000-d.link.at>45;
-      const value=old||expired?null:checks[k],box=el('div');
+      const value=old||expired||disabled[k]?null:checks[k],box=el('div');
       box.dataset.state=value==null?'na':value?'ok':'warn';
-      box.append(el('span',null,name),el('b',null,value==null?'—':value?'OK':t('Verifica','Check')));
+      box.append(el('span',null,name),el('b',null,disabled[k]?t('Disattivato','Off'):value==null?'—':value?'OK':t('Verifica','Check')));
       return box;
     }));
     const parts=[];
@@ -140,8 +145,8 @@ window.addEventListener('DOMContentLoaded',()=>{
     }
     for(const [n,c] of Object.entries(d.channels||{}))parts.push(n+' · '+c.freq+' MHz · '+c.busy+'%'+(c.crowded?t(' occupato',' busy'):''));
     stats.textContent=old?'':parts.join('   /   ');
-    hint.textContent=t('— indica un dato assente o una sonda disattivata. Il gateway può ignorare ICMP.',
-      '— means unavailable or disabled. The gateway may ignore ICMP.');
+    hint.textContent=t('— indica un dato assente. La verifica TCP controlla solo la porta del modem. Il DNS può rispondere dalla cache.',
+      '— means unavailable. TCP only checks the modem port. DNS replies can be cached.');
     if(v.trial){panel.open=true;dirty=false;}
     if(!dirty){
       for(const [k,i] of Object.entries(inputs))i.value=(v.candidate||v.config)[k];

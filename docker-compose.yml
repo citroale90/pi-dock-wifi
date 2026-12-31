@@ -113,7 +113,16 @@ services:
       FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD:?Set in .env}
       FTLCONF_webserver_port: 8090o,[::]:8090o
       FTLCONF_misc_dnsmasq_lines: ${PIHOLE_EXTRA_DNS:-stop-dns-rebind}
+    # Solo DNS locale. Un guasto WAN non deve riavviare Pi-hole.
+    # Local DNS only. No autoheal label or second recovery mechanism.
+    healthcheck:
+      test: ["CMD", "/bin/bash", "/usr/local/bin/pdw-health"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 90s
     volumes:
+    - ./config/dhcp/pihole-health.sh:/usr/local/bin/pdw-health:ro
     - ./services/pihole/etc-pihole:/etc/pihole
     cap_add:
     - NET_ADMIN

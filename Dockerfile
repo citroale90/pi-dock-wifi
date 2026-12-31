@@ -27,6 +27,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 # Traduzione / Translation: Installa le dipendenze necessarie a compilare hostapd e fastfetch
 # ------------------------------------------------------------------------------
 RUN apt-get update && apt-get install -y \
+    util-linux \
     build-essential \
     git \
     cmake \
@@ -767,7 +768,9 @@ END_SCRIPT
 # Compile hostapd
 # Traduzione / Translation: Compila hostapd
 # ------------------------------------------------------------------------------
-RUN make clean && make -j$(nproc)
+# Compilazioni leggere sul router. I servizi attivi mantengono la precedenza.
+# Limit compilation to two jobs and yield CPU and disk to live services.
+RUN make clean && nice -n 10 ionice -c 2 -n 7 make -j2
 
 
 # ------------------------------------------------------------------------------
@@ -778,7 +781,7 @@ RUN git clone https://github.com/fastfetch-cli/fastfetch.git /opt/fastfetch && \
     mkdir -p /opt/fastfetch/build && \
     cd /opt/fastfetch/build && \
     cmake .. && \
-    make -j$(nproc)
+    nice -n 10 ionice -c 2 -n 7 make -j2
 
 
 # ==============================================================================

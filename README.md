@@ -73,6 +73,7 @@ I file restano leggibili e modificabili: puoi adattare la rete, aggiungere regol
 | Compilare e installare il kernel del router | **[Guida kernel, verifica e ripristino](docs/it/KERNEL.md)** |
 | Replicare l’hardware e capire `config.txt` | **[Componenti e montaggio](docs/it/HARDWARE.md)** |
 | Modificare DHCP, DNS, routing e firewall | **[Rete: file e regole spiegati](docs/it/RETE.md)** |
+| Verificare il DNS e il recupero di Pi-hole | [Diagnostica e protezioni](docs/it/RETE.md#dns-e-pi-hole) |
 | Stampare le piastre e la copertura USB | **[Guida alla stampa](docs/it/HARDWARE.md#modelli-3d)** · [Tutti i modelli](hardware/3d) |
 
 > [!IMPORTANT]

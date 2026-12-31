@@ -196,6 +196,49 @@ iptables -A pi-dock-wifi-filter -i br0 -o wt0 -j ACCEPT
 # Traduzione / Translation: 2.7 INPUT: traffic addressed to this router
 # -----------------------------------------------------------------------
 
+# -----------------------------------------------------------------------
+# 2.7a Pi-hole — accesso locale / Local access
+# -----------------------------------------------------------------------
+#
+# RETURN mantiene i controlli esistenti, incluse le ACL di NetBird.
+# Solo DNS e pannello. Non cambiare la politica INPUT o le altre catene.
+# RETURN preserves existing checks. Limit just DNS and the web interface.
+# Refresh our own chain in one transaction on each full firewall restore.
+
+pdw_pihole_input() {
+    local tool dev proxy="${TRUSTED_PROXY_IP:-}"
+
+    for tool in iptables ip6tables; do
+        {
+            echo '*filter'
+            echo ':pdw-pihole - [0:0]'
+            echo '-F pdw-pihole'
+
+            for dev in lo br0 wt0; do
+                echo "-A pdw-pihole -i $dev -j RETURN"
+            done
+
+            # Proxy esplicito, solo HTTP / Explicit proxy, web port only.
+            if [[ "$tool" == iptables && "$proxy" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+                echo "-A pdw-pihole -s $proxy/32 -p tcp --dport 8090 -j RETURN"
+            fi
+            if [[ "$tool" == ip6tables && "$proxy" == *:* && "$proxy" =~ ^[0-9A-Fa-f:]+$ ]]; then
+                echo "-A pdw-pihole -s $proxy/128 -p tcp --dport 8090 -j RETURN"
+            fi
+
+            echo '-A pdw-pihole -p udp --dport 15353 -j DROP'
+            echo '-A pdw-pihole -p tcp -m multiport --dports 15353,8090 -j DROP'
+            echo 'COMMIT'
+        } | "$tool-restore" --wait 5 --noflush
+
+        "$tool" -w 5 -C INPUT -j pdw-pihole 2>/dev/null ||
+            "$tool" -w 5 -I INPUT 1 -j pdw-pihole
+    done
+}
+
+pdw_pihole_input
+
+
 iptables -C INPUT -i lo -j ACCEPT 2>/dev/null || iptables -A INPUT -i lo -j ACCEPT
 iptables -C INPUT -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || iptables -A INPUT -m state --state RELATED,ESTABLISHED -j ACCEPT
 

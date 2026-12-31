@@ -107,6 +107,20 @@ The Wi-Fi supervisor creates `state/wifi/router.conf` from the [commented templa
 
 ### DNS and Pi-hole
 
+**Request path.** LAN clients use dnsmasq on port 53. It forwards external requests to Pi-hole on 15353. The template sets `cache-size=512` and preserves TTLs. Keep leases writable and separate. Check file ownership and the restore script before removing group and world write access to `config/dhcp/dnsmasq.conf`. The repository file uses 0644. Avoid recursive permission changes.
+
+**Local recovery.** Compose mounts [pihole-health.sh](../../config/dhcp/pihole-health.sh) read-only. Every 30 seconds it queries Pi-hole over loopback and requires `NOERROR` and a local A record for `localhost.`. After the first 90 seconds, three consecutive failures request graceful shutdown of the official image’s `start.sh` entrypoint. The existing `restart: always` policy restarts the container when it exits. If shutdown stalls, the check stays unhealthy. Verify the entrypoint before using another image. Do not configure another restart mechanism for Pi-hole.
+
+Recovery requests are at least 30 minutes apart. The existing volume retains up to 32 entries in `/etc/pihole/.pdw-health/events`. The file appears on the first event. A WAN outage alone never triggers recovery.
+
+**Access.** The `pdw-pihole` chain in [iptables-rules.sh](../../config/iptables/iptables-rules.sh) covers only DNS on UDP/TCP 15353 and the admin UI on TCP 8090. IPv4 and IPv6 traffic from `lo`, `br0` and `wt0` continues through existing rules. A single optional `TRUSTED_PROXY_IP` may reach the web port. Other ingress to these ports is dropped. Check local widgets and add any necessary bridge exceptions before the drops. FORWARD, NetBird ACLs and the default INPUT policy stay intact. Check that the upstream firewall does not forward the panel from the Internet.
+
+**Diagnostics.** The supervisor checks dnsmasq, Pi-hole and the optional `lookup` separately. The lookup can be cached. External probes are optional. In `state/wifi/router.conf` set `lookup=example.org` and one or two trusted ICMP targets in `probes`. Use `modem=443/tcp` to check the private gateway port without sending application data. Pi Modem telemetry requires its authorized API. Three consecutive samples with the best ICMP response at or above 150 ms produce a warning. Latency does not trigger a restart.
+
+To evaluate the cache, compare `dig @ROUTER_IP evictions.bind CH TXT` and `insertions.bind` over 24–48 hours within the same process lifetime. For a recursion warning on a forwarded zone, verify authority and the final A and AAAA answers. An authoritative server can answer without offering recursion.
+
+**Upgrades.** Preserve customized local files. Compare the Compose and firewall sections, copy the health script and validate both DNS configurations before activation. The Dockerfile builds hostapd and fastfetch with two jobs, `nice` and `ionice` to leave resources for networking. The priority adjustments apply only during compilation.
+
 [FTL rate limiting](https://docs.pi-hole.net/ftldns/configfile/) applies per source. Many clients can share one source behind dnsmasq. Check `Rate-limiting` events and 60 s peaks before adjusting `dns.rateLimit.count`. Compose includes a commented 1,500/60 example. Zero values disable protection. `FTLCONF_` variables override TOML when recreating the container. Avoid `FTLCONF_dns_upstreamsTimeout`, which FTL 6.9 does not recognize.
 
 Use `podman exec pihole pihole api config/dns/rateLimit` to check the running limit. Test UDP and TCP on ports 53 and 15353. A [REFUSED](https://docs.pi-hole.net/database/query-database/) reply has several possible causes. Compare timestamps with upstream errors. When [listening on every interface](https://docs.pi-hole.net/ftldns/interfaces/), restrict DNS and web access to authorized networks including IPv6.

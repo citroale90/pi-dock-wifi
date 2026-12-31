@@ -73,6 +73,7 @@ Files remain readable and editable: adapt the network, add rules and use Linux t
 | Build and install the router kernel | **[Kernel build, verification and recovery](docs/en/KERNEL.md)** |
 | Reproduce the hardware and understand `config.txt` | **[Components and assembly](docs/en/HARDWARE.md)** |
 | Modify DHCP, DNS, routing and firewall | **[Networking: files and rules explained](docs/en/NETWORK.md)** |
+| Check DNS and Pi-hole recovery | [Diagnostics and access rules](docs/en/NETWORK.md#dns-and-pi-hole) |
 | Print the plates and USB cover | **[Printing guide](docs/en/HARDWARE.md#3d-models)** · [All models](hardware/3d) |
 
 > [!IMPORTANT]

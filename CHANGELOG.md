@@ -2,6 +2,9 @@
 
 ## In sviluppo / Unreleased
 
+- IT · Pi-hole controlla le risposte locali e limita i tentativi di recupero. Il firewall protegge le porte DNS e web di Pi-hole anche in IPv6. La diagnostica distingue DNS locale, risoluzione esterna, porta del modem e latenza WAN. Cache dnsmasq da 512 voci e compilazioni a priorità ridotta.
+- EN · Pi-hole validates local replies and limits recovery attempts. IPv4 and IPv6 rules protect its DNS and web ports. Diagnostics distinguish local DNS, external lookups, gateway port reachability and WAN latency. The dnsmasq template caches 512 entries and builds run at lower priority.
+
 - IT · Avvio senza argomenti e guida bilingue con `-h` o `--help`. Con le tre regole verificate il profilo numerato conserva `wlan0` e `wlan1` e assegna `wlan3` alla Broadcom prima dei container. Restano disponibili i nomi per slot. La diagnostica mostra interfaccia e canale della riserva. La demo simula guasto e rientro.
 - EN · No-argument setup and bilingual help via `-h` or `--help`. With three verified rules, the numbered profile keeps `wlan0` and `wlan1` and assigns `wlan3` to the Broadcom before containers start. Slot names remain supported. Diagnostics show the standby interface and channel. The demo simulates failure and recovery.
 

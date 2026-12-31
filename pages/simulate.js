@@ -157,7 +157,7 @@
     document.querySelector('#pdw-router .pdw-findings').before(form);
   });
   const local={demo:true,ready:true,revision:'demo',copies:[],config:{profile:'behind-modem',interval:'60',
-    probes:'',lookup:'',modem:'',backup:'',block:'',services:'',forwards:'',https:'0',admin:'',tls_only:'no',failover:'no'}};
+    probes:'192.0.2.10,192.0.2.11',lookup:'example.org',modem:'80/api/router-link',backup:'',block:'',services:'',forwards:'',https:'0',admin:'',tls_only:'no',failover:'no'}};
   const snapshots=new Map();
   function preview(data){
     const op=data.op;
@@ -177,7 +177,7 @@
     }
     local.seconds=Math.max(0,(local.until||0)-now());
     local.diagnostics={at:now(),checks:{wifi:true,bridge:true,dhcp:true,dns:true,pihole:true,route:true,gateway:true,
-      modem:true,internet:true,secondary:null},conntrack:11,rate:42.7,latency:24,extra:3,gateway_ms:0.6,
+      lookup:local.config.lookup?true:null,modem:local.config.modem?true:null,internet:local.config.probes?true:null,secondary:null},conntrack:11,rate:42.7,latency:24,extra:3,gateway_ms:0.6,
       link:{at:now(),snr:9,rtt:28,idle:24,quality:'normal',online:true},cpu_wait:0.4,
       hourly:Array.from({length:48},(_,i)=>({at:(Math.floor(now()/3600)-Math.floor(i/2))*3600,
         iface:'wlan'+(i%2),freq:i%2?5180:2437,busy:i%2?14+i%9:i===6?81:47+i%11,

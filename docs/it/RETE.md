@@ -118,6 +118,20 @@ Il supervisore Wi-Fi crea `state/wifi/router.conf` solo se manca, dal [modello c
 
 ### DNS e Pi-hole
 
+**Percorso delle richieste.** I client LAN usano dnsmasq sulla 53. Il server locale inoltra le richieste esterne a Pi-hole sulla 15353. Il modello imposta `cache-size=512` senza forzare i TTL. Mantieni i lease scrivibili e separati dal file di configurazione. Prima di togliere la scrittura a gruppo e altri su `config/dhcp/dnsmasq.conf`, verifica il proprietario e lo script di ripristino. Il file nel repository è 0644. Non applicare permessi ricorsivi.
+
+**Recupero locale.** Compose monta [pihole-health.sh](../../config/dhcp/pihole-health.sh) in sola lettura. Ogni 30 secondi interroga il loopback di Pi-hole e richiede `NOERROR` e un record A locale per `localhost.`. Dopo i primi 90 secondi, tre errori consecutivi richiedono l’arresto ordinato del solo processo iniziale `start.sh` nell’immagine ufficiale. La politica `restart: always` riavvia il container quando termina. Se l’arresto resta bloccato, il controllo conserva lo stato di errore. Verifica l’entrypoint prima di adottare immagini diverse. Non aggiungere un secondo meccanismo di riavvio a Pi-hole.
+
+Il tempo di attesa tra tentativi è di almeno 30 minuti. Il registro conserva al massimo 32 eventi in `/etc/pihole/.pdw-health/events` nel volume esistente. Il file compare al primo evento. L’assenza di Internet non attiva il recupero.
+
+**Accesso.** La catena `pdw-pihole` di [iptables-rules.sh](../../config/iptables/iptables-rules.sh) riguarda solo il DNS su 15353 UDP/TCP e il pannello su 8090 TCP. Per IPv4 e IPv6 le richieste da `lo`, `br0` e `wt0` proseguono nei filtri esistenti. Se impostato, il singolo indirizzo `TRUSTED_PROXY_IP` può raggiungere il pannello. Gli altri ingressi vengono scartati per queste porte. Verifica i bridge usati dai widget locali e aggiungi eventuali eccezioni mirate prima dei DROP. La catena lascia invariati FORWARD, le ACL NetBird e la politica INPUT. Controlla che il firewall del modem non inoltri il pannello da Internet.
+
+**Diagnostica.** Il supervisore controlla separatamente dnsmasq, Pi-hole e la risoluzione di `lookup`, che può provenire dalla cache. Le sonde esterne sono facoltative. In `state/wifi/router.conf` imposta `lookup=example.org` e uno o due indirizzi ICMP di fiducia in `probes`. Con `modem=443/tcp` controlli la raggiungibilità della porta del gateway privato senza inviare dati applicativi. Per la telemetria di Pi Modem serve l’API autorizzata. Se la migliore risposta ICMP raggiunge almeno 150 ms per tre campioni consecutivi compare un avviso. Il ritardo non provoca riavvii.
+
+Per valutare la cache confronta per 24–48 ore `dig @IP_ROUTER evictions.bind CH TXT` e `insertions.bind` sullo stesso avvio. Per un avviso di ricorsione su una zona dedicata verifica l’autorità dei server e la destinazione finale dei record A e AAAA. Un server autoritativo può rispondere senza offrire ricorsione.
+
+**Aggiornamento.** Conserva i file locali personalizzati. Confronta i blocchi di Compose e firewall, copia lo script di salute e valida entrambi i DNS prima di riattivare il servizio. Il Dockerfile compila hostapd e fastfetch con due processi, `nice` e `ionice` per lasciare risorse alla rete. Queste priorità riguardano solo la compilazione.
+
 La soglia [di FTL](https://docs.pi-hole.net/ftldns/configfile/) vale per sorgente. Dietro dnsmasq molte richieste possono condividere lo stesso indirizzo. Confronta gli eventi `Rate-limiting` e i picchi su 60 s prima di modificare `dns.rateLimit.count`. Il Compose mostra un esempio commentato di 1.500/60. Valori a zero disattivano la protezione. Le variabili `FTLCONF_` hanno priorità sul TOML alla ricreazione. Evita `FTLCONF_dns_upstreamsTimeout`, sconosciuta a FTL 6.9.
 
 `podman exec pihole pihole api config/dns/rateLimit` verifica la soglia attiva. Prova query UDP e TCP sulla 53 e sulla 15353. Un [REFUSED](https://docs.pi-hole.net/database/query-database/) può avere più cause. Confronta gli orari con gli errori a monte. Con [ascolto su tutte le interfacce](https://docs.pi-hole.net/ftldns/interfaces/) limita l’accesso DNS e web alle reti autorizzate anche in IPv6.

@@ -7,6 +7,7 @@ import json
 import os
 import ipaddress
 import re
+import socket
 import statistics
 import subprocess
 import time
@@ -71,8 +72,8 @@ def probe(dev, targets):
 def dns(ip, port, host):
     if not ip:
         return None
-    result = network.run(
-        "dig",
+    result = maybe(
+        network.run, "dig",
         "+time=1",
         "+tries=1",
         "+noall",
@@ -84,9 +85,15 @@ def dns(ip, port, host):
         host or "localhost.",
         "A",
     )
-    if "status: NOERROR," not in result:
+    if not result or "status: NOERROR," not in result:
         return False
-    return bool(re.search(r"\sIN\s+A\s+\d", result))
+    for answer in re.findall(r"^\S+\s+\d+\s+IN\s+A\s+([0-9.]+)\s*$", result, re.M):
+        address = ipaddress.IPv4Address(answer)
+        if not host and address == ipaddress.IPv4Address("127.0.0.1"):
+            return True
+        if host and not (address.is_unspecified or address.is_loopback):
+            return True
+    return False
 
 
 def link_report(obj, now):
@@ -113,6 +120,13 @@ def modem(gateway, endpoint):
     if not gateway or not endpoint or not ipaddress.IPv4Address(gateway).is_private:
         return None
     port, path = endpoint.split("/", 1)
+    # Optional TCP reachability only. Never fetch the private dashboard.
+    if path == "tcp":
+        try:
+            with socket.create_connection((gateway, int(port)), timeout=2):
+                return True
+        except OSError:
+            return False
     conn = http.client.HTTPConnection(gateway, int(port), timeout=2)
     try:
         conn.request("GET", "/" + path, headers={"Accept": "application/json"})
@@ -224,8 +238,12 @@ def causes(checks, carrier, link, radios):
         issues.append("dhcp")
     if checks.get("pihole") is False:
         issues.append("pihole")
-    elif checks.get("dns") is False:
+    if checks.get("dns") is False:
         issues.append("dns")
+    if checks.get("dns") and checks.get("pihole") is not False and checks.get("lookup") is False:
+        issues.append("lookup")
+    if carrier is not False and checks.get("modem") is False and not link:
+        issues.append("modem")
     if carrier is not False:
         if checks.get("route") is False:
             issues.append("route")
@@ -237,7 +255,9 @@ def causes(checks, carrier, link, radios):
             issues.append("slow")
         elif checks.get("internet") is False:
             issues.append("path" if link.get("online") else "probes")
-        elif checks.get("gateway") is False:
+        elif checks.get("high_latency") is True:
+            issues.append("latency")
+        if checks.get("gateway") is False:
             issues.append("gateway")
     return issues
 
@@ -267,19 +287,20 @@ def sample(store, c, prior):
         r"(?m)^\s*server\s*=\s*(?:" + re.escape(ip) + r"|127\.0\.0\.1)#15353\b", config
     ):
         pihole = ip if ip + "#15353" in config else "127.0.0.1"
-    with concurrent.futures.ThreadPoolExecutor(5) as pool:
+    with concurrent.futures.ThreadPoolExecutor(7) as pool:
         tasks = [
             pool.submit(maybe, *args)
             for args in (
                 (probe, main, c["probes"]),
                 (probe, c["backup"], c["probes"]),
                 (ping, main, gw),
-                (dns, ip, 53, c["lookup"]),
-                (dns, pihole, 15353, c["lookup"]),
+                (dns, ip, 53, ""),
+                (dns, pihole, 15353, ""),
+                (dns, ip if c["lookup"] else None, 53, c["lookup"]),
                 (modem, gw, c["modem"]),
             )
         ]
-        primary, secondary, rtt, resolver, filter_dns, api = [t.result() for t in tasks]
+        primary, secondary, rtt, resolver, filter_dns, lookup, api = [t.result() for t in tasks]
     internet, latency = primary or (None, None)
     alternate = (secondary or (None, None))[0]
     stats = Path("/sys/class/net") / str(main) / "statistics"
@@ -308,6 +329,10 @@ def sample(store, c, prior):
     )
     link = api if isinstance(api, dict) else {}
     carrier = maybe(lambda: bool(int((stats.parent / "carrier").read_text())))
+    # Three consecutive slow samples are informational, never a restart trigger.
+    interval = int(c["interval"])
+    slow = prior.get("slow", 0) if 0 < elapsed <= 2 * interval else 0
+    slow = min(slow + 1, 3) if latency is not None and latency >= 150 else 0
     checks = dict(
         ethernet=carrier,
         wifi=all(
@@ -323,6 +348,8 @@ def sample(store, c, prior):
         dhcp=maybe(dhcp),
         dns=resolver,
         pihole=filter_dns,
+        lookup=lookup,
+        high_latency=slow >= 3 if latency is not None else None,
         route=bool(gw),
         gateway=None if rtt is None else reachable(rtt),
         modem=link.get("online") if link else api,
@@ -334,6 +361,7 @@ def sample(store, c, prior):
         checks=checks,
         link=link,
         issues=causes(checks, carrier, link, radios if fresh else {}),
+        slow=slow,
         hourly=maybe(hourly, live.get("series", {}), now) or [],
         cpu_wait=maybe(pressure),
         weight=maybe(lambda: int(Path("/sys/fs/cgroup/cpu.weight").read_text())),

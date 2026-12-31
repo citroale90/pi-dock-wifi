@@ -84,6 +84,8 @@ probes=
 # Esempio / Example    lookup=example.org
 lookup=
 
+# modem=443/tcp verifica la porta locale senza trasmettere dati o credenziali.
+# modem=443/tcp tests local TCP reachability without sending application data.
 # API di stato del modem sulla LAN. Solo GET sul gateway IPv4 corrente.
 # Optional modem status endpoint. GET on the current IPv4 gateway only.
 # Formato / Format    port/path    JSON {"online":true} or {"online":false}
