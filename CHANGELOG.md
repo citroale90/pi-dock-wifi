@@ -2,8 +2,8 @@
 
 ## In sviluppo / Unreleased
 
-- IT · Con i tre nomi radio verificati, `start_system.sh` abilita la Broadcom al boot. `--enable-broadcom` esegue solo questo passaggio con backup, senza riavvio. Il supervisore gestisce l’AP di riserva.
-- EN · Once all three radio names are verified, `start_system.sh` enables the onboard Broadcom at boot. `--enable-broadcom` performs only this step with a backup and no reboot. The supervisor manages the standby AP.
+- IT · `start_system.sh` imposta `psi=1` una sola volta. Con i tre nomi radio verificati, `--enable-broadcom` prepara insieme la Broadcom e PSI con backup e senza riavvio. Il supervisore gestisce l’AP di riserva.
+- EN · `start_system.sh` sets `psi=1` exactly once. With all three radio names verified, `--enable-broadcom` stages the onboard Broadcom and PSI together with backups and no reboot. The supervisor manages the standby AP.
 
 ## 1.8.0 · 2026-12-31
 

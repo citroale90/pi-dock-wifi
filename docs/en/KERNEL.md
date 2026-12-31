@@ -237,7 +237,9 @@ With this kernel filename, firmware looks for **`initramfs_2712_wifi`** in the s
 
 For B14 + MT7915E, keep `pcie-32bit-dma-pi5` as described in the [hardware guide](HARDWARE.md#boot-configuration). Only the standard two-radio profile uses `disable-wifi`. For [Broadcom standby](STANDBY.md), check the `brcmfmac` driver and SDIO support and leave the onboard adapter enabled. PCIe Gen 3 and overclocking are optional.
 
-The CPU wait indicator reads `some avg60` from `/proc/pressure/cpu`. With `CONFIG_PSI=y` and `CONFIG_PSI_DEFAULT_DISABLED=y`, set `psi=1` on the existing kernel command line during maintenance and reboot. The Wi-Fi script leaves this setting unchanged.
+The CPU wait indicator reads `some avg60` from `/proc/pressure/cpu`. It requires `CONFIG_PSI=y`. If the kernel also has `CONFIG_PSI_DEFAULT_DISABLED=y`, the `psi=1` parameter enables the measurement at boot. Full provisioning with `start_system.sh` sets this parameter. With three mapped radios, `--enable-broadcom` also stages both changes for a single reboot during [maintenance](STANDBY.md#maintenance-window).
+
+The script preserves other parameters, replaces `psi=0` and removes duplicates before `--`. It backs up only files that change. An empty line, multiple lines or a custom boot path stop the update. After reboot, verify the live measurement with `head -n 1 /proc/pressure/cpu`.
 
 Keep your own `/boot/firmware/cmdline.txt` on **one physical line**. The `.config` contains a fallback command line with `root=/dev/mmcblk0p2`, while `CONFIG_CMDLINE_FROM_BOOTLOADER=y`; do not copy it over the USB root disk's actual `root=PARTUUID=...` or `root=UUID=...`.
 

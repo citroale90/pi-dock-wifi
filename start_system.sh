@@ -48,32 +48,97 @@ wifi_boot_profile() {
 # Broadcom disponibile al boot. Solo il supervisore può avviare l'AP.
 # Enable the onboard adapter at boot. Only the supervisor starts the AP.
 WIFI_CONFIG=/boot/firmware/config.txt
+BOOT_CMDLINE=/boot/firmware/cmdline.txt
 WIFI_DISABLE='^[[:space:]]*dtoverlay[[:space:]]*=[[:space:]]*(pi3-disable-wifi|disable-wifi(-pi5)?)([[:space:]#,]|$)'
 
 wifi_overlay_status() {
     # Non riscrivere file inclusi o sezioni per altre schede.
     # Refuse indirect settings and overlays in unrelated board sections.
     awk -v disable="$WIFI_DISABLE" '
-        /^[[:space:]]*include[[:space:]]/ {invalid=1}
+        /^[[:space:]]*(include[[:space:]]|(cmdline|os_prefix)[[:space:]]*=)/ {invalid=1}
         /^[[:space:]]*\[/ {other = ($0 !~ /^[[:space:]]*\[(all|pi5)\][[:space:]]*(#.*)?$/)}
         $0 ~ disable {found=1; if (other) invalid=1}
         END {if (invalid || !NR) exit 1; print found ? "present" : "absent"}
     ' "$WIFI_CONFIG"
 }
 
-enable_broadcom() {
-    local backup
-    [[ "$WIFI_BOOT" == mapped ]] || {
-        echo 'Broadcom: servono tre nomi stabili / install all three .link files first' >&2
-        return 1
-    }
+# Attesa CPU (PSI). Mantieni una sola opzione prima di --, senza espandere
+# la riga del kernel o alterare spazi, valori tra virgolette e argomenti di init.
+# Keep one PSI option before --. Preserve quoted values and init arguments.
+psi_cmdline() {
+    [[ -f "$BOOT_CMDLINE" && -r "$BOOT_CMDLINE" && ! -L "$BOOT_CMDLINE" ]] || return 1
+    LC_ALL=C awk '
+        NR > 1 {exit 1}
+        {
+            cr = sub(/\r$/, "") ? "\r" : ""
+            if (!NF || /[^\t[:print:]]/ || /^[ \t]*#/) exit 1
+            rest = $0
+            while (match(rest, /^[ \t]*([^ \t"]|"[^"]*")+/)) {
+                arg = substr(rest, 1, RLENGTH)
+                if (arg ~ /^[ \t]*--$/) break
+                rest = substr(rest, RLENGTH + 1)
+                if (arg ~ /^[ \t]*("?psi=|"?psi"?$)/) {
+                    if (seen++) continue
+                    sub(/"?psi.*/, "psi=1", arg)
+                }
+                out = out arg
+            }
+            if (rest !~ /^[ \t]*(--([ \t]|$)|$)/) exit 1
+            if (!seen) out = out (length(out) ? " " : "") "psi=1"
+            print out (rest ~ /^--/ ? " " : "") rest cr
+        }
+        END {if (!NR) exit 1}
+    ' "$BOOT_CMDLINE"
+}
+
+# Prepara entrambi i file prima di applicare le modifiche. I backup restano
+# accanto agli originali. Una seconda esecuzione non riscrive il boot.
+# Stage both files first. Back up only changed files and restore on failure.
+prepare_wifi_boot() {
+    local original updated newline=$'\n' work
+    local -a changed=()
     WIFI_DISABLED=$(wifi_overlay_status) || return 1
-    [[ "$WIFI_DISABLED" == present ]] || return 0
-    backup=$(sudo mktemp "$WIFI_CONFIG.before-broadcom.XXXXXX") || return 1
-    sudo cp "$WIFI_CONFIG" "$backup" || return 1
-    printf 'Backup %s\n' "$backup"
-    sudo sed -E -i "/$WIFI_DISABLE/s/^/# /" "$WIFI_CONFIG" || return 1
-    [[ $(wifi_overlay_status) == absent ]] || return 1
+    updated=$(psi_cmdline) || { echo "Verificare / review $BOOT_CMDLINE" >&2; return 1; }
+    IFS= read -r original < "$BOOT_CMDLINE" || newline=
+    if [[ "$updated" != "$original" ]]; then changed+=("$BOOT_CMDLINE"); fi
+    if [[ "$WIFI_BOOT:$WIFI_DISABLED" == mapped:present ]]; then changed+=("$WIFI_CONFIG"); fi
+    (( ${#changed[@]} )) || return 0
+
+    work=$(mktemp -d) || return 1
+    (
+        local file name backup pending= i=0
+        local -a backups=()
+        trap 'if [[ -n "$pending" ]]; then sudo rm -f -- "$pending"; fi
+              rm -f -- "$work/cmdline.txt" "$work/config.txt"; rmdir "$work"' EXIT
+        printf '%s%s' "$updated" "$newline" > "$work/cmdline.txt" || exit 1
+        sed -E "/$WIFI_DISABLE/s/^/# /" "$WIFI_CONFIG" > "$work/config.txt" || exit 1
+        for file in "${changed[@]}"; do
+            backup=$(sudo mktemp "$file.before-broadcom.XXXXXX") || exit 1
+            sudo cp "$file" "$backup" && sudo cmp -s "$file" "$backup" || exit 1
+            backups+=("$backup")
+            printf 'Backup %s\n' "$backup"
+        done
+        for file in "${changed[@]}"; do
+            name=${file##*/}
+            pending=$(sudo mktemp "$file.new.XXXXXX") &&
+                sudo cp -p "$file" "$pending" &&
+                sudo cp "$work/$name" "$pending" &&
+                sudo cmp -s "$work/$name" "$pending" &&
+                sudo cmp -s "$file" "${backups[i]}" &&
+                sudo mv -f "$pending" "$file" || break
+            pending=
+            i=$((i + 1))
+            cmp -s "$work/$name" "$file" || break
+            if (( i == ${#changed[@]} )); then exit 0; fi
+        done
+        # Errore di scrittura o verifica. Ripristina in ordine inverso.
+        # After a write or verification error, restore in reverse order.
+        while (( i > 0 )); do
+            i=$((i - 1))
+            sudo mv -f "${backups[i]}" "${changed[i]}" || echo "Ripristino manuale / restore ${backups[i]}" >&2
+        done
+        exit 1
+    ) || return 1
     NEED_REBOOT=1
 }
 
@@ -103,12 +168,24 @@ if [[ "${BASH_SOURCE[0]}" == "$0" && ( $# == 0 || "${1:-}" == --check-wifi || "$
     fi
     if [[ "${1:-}" == --check-wifi ]]; then
         printf 'Wi-Fi profile=%s\ndisable-wifi=%s\n' "$WIFI_BOOT" "$WIFI_DISABLED"
+        if [[ "$WIFI_BOOT" == mapped ]]; then
+            desired=$(psi_cmdline) || { echo "Verificare / review $BOOT_CMDLINE" >&2; exit 1; }
+            if [[ $(cat "$BOOT_CMDLINE") == "$desired" ]]; then
+                echo 'psi=1'
+            else
+                echo 'psi=pending'
+            fi
+        fi
         [[ "$WIFI_BOOT:$WIFI_DISABLED" == standard:present || "$WIFI_BOOT:$WIFI_DISABLED" == mapped:absent ]] || exit 1
         exit 0
     fi
     if [[ "${1:-}" == --enable-broadcom ]]; then
-        enable_broadcom || exit 1
-        echo 'Broadcom abilitata al boot / enabled at boot. Nessun riavvio / no reboot.'
+        [[ "$WIFI_BOOT" == mapped ]] || {
+            echo 'Broadcom: servono tre nomi stabili / install all three .link files first' >&2
+            exit 1
+        }
+        prepare_wifi_boot || exit 1
+        echo 'Broadcom + psi=1 al prossimo boot / staged for next boot. Nessun riavvio / no reboot.'
         exit 0
     fi
     if [[ "$WIFI_BOOT:$WIFI_DISABLED" == standard:absent ]]; then
@@ -209,9 +286,7 @@ END_SCRIPT
 # ------------------------------------------------------
 ensure_add_necessary_overlay() {
     local CONFIG="$WIFI_CONFIG"
-    if [[ "$WIFI_BOOT" == mapped ]]; then
-        enable_broadcom || return 1
-    fi
+    prepare_wifi_boot || return 1
     declare -a REQUIRED_LINES=(
         "usb_max_current_enable=1"
         "dtoverlay=pcie-32bit-dma-pi5"

@@ -15,21 +15,24 @@ sed -e '/^# .*Fine profilo Wi-Fi /q' \
     -e "s|/etc/systemd/network|$tmp/network|g" \
     -e "s|/etc/udev/rules.d/70-persistent-net-names.rules|$tmp/legacy|g" \
     -e "s|/boot/firmware/config.txt|$tmp/config.txt|g" \
+    -e "s|/boot/firmware/cmdline.txt|$tmp/cmdline.txt|g" \
     "$source_file" > "$tmp/start_system.sh"
-# A local sudo stub runs only the three operations on the test config.
+# Limit the fake sudo to the sandbox. Never run real privileged commands.
 mkdir "$tmp/bin"
 export BOOT_TEST_DIR="$tmp"
+export TMPDIR="$tmp"
 cat > "$tmp/bin/sudo" <<'STUB'
 #!/bin/bash
 set -eu
 cd "$BOOT_TEST_DIR"
 printf '%s\n' "$1" >> calls
+for arg in "${@:2}"; do
+    [[ $arg == -* || ( $arg == "$PWD/"* && $arg != */../* ) ]] || exit 1
+done
 case "$1" in
-    mktemp) [[ "$2" == "$PWD/config.txt.before-broadcom.XXXXXX" ]] || exit 1; mktemp "$2" ;;
-    cp) [[ "$2" == "$PWD/config.txt" && "$3" == "$PWD/config.txt.before-broadcom."* ]] || exit 1; cp "$2" "$3" ;;
-    sed)
-        [[ "$2 $3" == "-E -i" && "$5" == "$PWD/config.txt" && -z "${FAIL_WRITE:-}" ]] || exit 1
-        if [[ $(uname) == Darwin ]]; then sed -E -i '' "$4" "$5"; else sed -E -i "$4" "$5"; fi ;;
+    mktemp|cp|cmp) exec "$@" ;;
+    mv) [[ "$4" != "$PWD/${FAIL_WRITE:-}" ]] || exit 1; exec "$@" ;;
+    rm) [[ "$4" == "$PWD/"*.new.* ]] || exit 1; exec "$@" ;;
     *) exit 1 ;;
 esac
 STUB
@@ -40,10 +43,13 @@ enable() { bash "$tmp/start_system.sh" --enable-broadcom; }
 reject() { if check >/dev/null 2>&1; then exit 1; fi; }
 blocked() {
     cp "$tmp/config.txt" "$tmp/before"
+    cp "$tmp/cmdline.txt" "$tmp/before-cmdline"
     if enable >/dev/null 2>&1; then echo 'Unexpected activation' >&2; exit 1; fi
     cmp "$tmp/before" "$tmp/config.txt"
+    cmp "$tmp/before-cmdline" "$tmp/cmdline.txt"
 }
 
+echo 'console=tty1 root=LABEL=test rootwait' > "$tmp/cmdline.txt"
 echo 'dtoverlay=disable-wifi' > "$tmp/config.txt"
 echo 'SUBSYSTEM=="net", NAME="wlan0"' > "$tmp/legacy"
 [[ "$(check)" == $'Wi-Fi profile=standard\ndisable-wifi=present' ]] || exit 1
@@ -69,7 +75,7 @@ cp "$tmp/docker-compose.yml" "$tmp/mapped"
 cp docker-compose.yml "$tmp/docker-compose.yml"
 blocked
 mv "$tmp/mapped" "$tmp/docker-compose.yml"
-for extra in 'include extra.txt' '[cm4]'; do
+for extra in 'include extra.txt' '[cm4]' 'cmdline=custom.txt' 'os_prefix=other/'; do
     printf '%s\ndtoverlay=disable-wifi\n' "$extra" > "$tmp/config.txt"
     blocked
 done
@@ -85,11 +91,16 @@ dtoverlay=disable-wifi-other
 dtoverlay=disable-wifi-pi5
 BOOT
 cp "$tmp/config.txt" "$tmp/before-enable"
-export FAIL_WRITE=1
-blocked
+cp "$tmp/cmdline.txt" "$tmp/original-cmdline"
+for FAIL_WRITE in cmdline.txt config.txt; do
+    export FAIL_WRITE
+    blocked
+done
 unset FAIL_WRITE
 enable
 for backup in "$tmp/config.txt.before-broadcom."*; do cmp "$tmp/before-enable" "$backup"; done
+for backup in "$tmp/cmdline.txt.before-broadcom."*; do cmp "$tmp/original-cmdline" "$backup"; done
+echo 'console=tty1 root=LABEL=test rootwait psi=1' | cmp - "$tmp/cmdline.txt"
 sed '3s/^/# /;6s/^/# /;8s/^/# /' "$tmp/before-enable" > "$tmp/expected"
 cmp "$tmp/config.txt" "$tmp/expected"
 cp "$tmp/calls" "$tmp/log"
@@ -97,6 +108,26 @@ enable
 cmp "$tmp/calls" "$tmp/log"
 cmp "$tmp/config.txt" "$tmp/expected"
 echo 'PASS guarded Broadcom activation, backup, failed write, preservation and idempotence'
+psi_case() {
+    printf '%s' "$1" > "$tmp/cmdline.txt"
+    enable >/dev/null
+    printf '%s' "$2" | cmp - "$tmp/cmdline.txt"
+    cp "$tmp/calls" "$tmp/log"
+    enable >/dev/null
+    cmp "$tmp/calls" "$tmp/log"
+    cmp "$tmp/config.txt" "$tmp/expected"
+}
+psi_case 'quiet psi=0 root=LABEL=x' 'quiet psi=1 root=LABEL=x'
+psi_case $'psi=off\trootwait  psi=1 psi=0\r\n' $'psi=1\trootwait\r\n'
+psi_case 'quiet "psi=off" psi=on rootwait' 'quiet psi=1 rootwait'
+psi_case 'a="quoted psi=0 value" cgroup.psi=0 -- init psi=0' 'a="quoted psi=0 value" cgroup.psi=0 psi=1 -- init psi=0'
+psi_case 'quiet  psi=1  rootwait' 'quiet  psi=1  rootwait'
+for invalid in '' ' ' $'quiet\nrootwait\n' $'quiet\n\n' 'quiet bad="unclosed'; do
+    printf '%s' "$invalid" > "$tmp/cmdline.txt"
+    blocked
+done
+cp "$tmp/original-cmdline" "$tmp/cmdline.txt"
+echo 'PASS PSI normalization, rollback, quotes, --, line endings and invalid input'
 # Check the very same function used in full provisioning, with all other
 # required overlays already present. No subsequent system setup can run.
 (
@@ -108,6 +139,7 @@ echo 'PASS guarded Broadcom activation, backup, failed write, preservation and i
         dtoverlay=disable-wifi > "$tmp/config.txt"
     ensure_add_necessary_overlay
     [[ $NEED_REBOOT == 1 ]] || exit 1
+    grep -Fxq 'console=tty1 root=LABEL=test rootwait psi=1' "$tmp/cmdline.txt"
     check
     NEED_REBOOT=0
     ensure_add_necessary_overlay
@@ -115,7 +147,12 @@ echo 'PASS guarded Broadcom activation, backup, failed write, preservation and i
     check
 )
 echo '#dtoverlay=disable-wifi' > "$tmp/config.txt"
-[[ "$(check)" == $'Wi-Fi profile=mapped\ndisable-wifi=absent' ]] || exit 1
+[[ "$(check)" == $'Wi-Fi profile=mapped\ndisable-wifi=absent\npsi=1' ]] || exit 1
+cp "$tmp/original-cmdline" "$tmp/cmdline.txt"
+[[ "$(check)" == $'Wi-Fi profile=mapped\ndisable-wifi=absent\npsi=pending' ]] || exit 1
+cmp "$tmp/original-cmdline" "$tmp/cmdline.txt"
+enable >/dev/null
+check | grep -Fxq 'psi=1'
 file="$tmp/network/10-pdw-p5.link"
 sed 's/02:00/01:00/' "$file" > "$tmp/collision"
 mv "$file" "$tmp/original"

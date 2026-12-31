@@ -237,7 +237,9 @@ Con questo nome del kernel il firmware cerca **`initramfs_2712_wifi`**, nella st
 
 Con B14 e MT7915E mantenere `pcie-32bit-dma-pi5` come indicato nella [guida hardware](HARDWARE.md#configurazione-del-boot). Solo il profilo standard a due radio usa `disable-wifi`. Per la [riserva Broadcom](RISERVA.md) verificare il driver `brcmfmac` e il supporto SDIO e mantenere abilitata la radio integrata. PCIe Gen 3 e overclock sono facoltativi.
 
-L’indicatore di attesa CPU legge `some avg60` da `/proc/pressure/cpu`. Con `CONFIG_PSI=y` e `CONFIG_PSI_DEFAULT_DISABLED=y`, impostare `psi=1` sulla riga di comando esistente del kernel durante la manutenzione e riavviare. Lo script Wi-Fi lascia invariato il parametro.
+L’indicatore di attesa CPU legge `some avg60` da `/proc/pressure/cpu`. Richiede `CONFIG_PSI=y`. Se il kernel ha anche `CONFIG_PSI_DEFAULT_DISABLED=y`, il parametro `psi=1` attiva la misura al riavvio. Il provisioning completo di `start_system.sh` imposta il parametro. Con il profilo a tre radio anche `--enable-broadcom` prepara entrambe le modifiche per un unico riavvio durante la [manutenzione](RISERVA.md#finestra-di-manutenzione).
+
+Lo script conserva gli altri parametri, sostituisce `psi=0` e rimuove i duplicati prima di `--`. Salva una copia solo dei file che cambiano. Si ferma se la riga è vuota, il file contiene più righe o la configurazione indica un percorso di boot alternativo. Dopo il riavvio verificare la misura effettiva con `head -n 1 /proc/pressure/cpu`.
 
 Conservare `/boot/firmware/cmdline.txt` del proprio sistema, su **una sola riga**. Il `.config` contiene una riga di fallback con `root=/dev/mmcblk0p2`, mentre `CONFIG_CMDLINE_FROM_BOOTLOADER=y`: non copiarla sopra il `root=PARTUUID=...` o `root=UUID=...` effettivo del disco USB.
 
