@@ -466,6 +466,72 @@ class Rig(unittest.TestCase):
         self.no_action()
         self.assertEqual(self.w.views[HIGH]["reason"], "inventory")
 
+    def test_join_between_reads_retries_once_without_credit(self):
+        self.ticks(3)
+        first = copy.deepcopy(self.radios)
+        first[LOW].update(count=3, inventory_complete=False)
+        with patch.object(radio, "inventory", side_effect=[first, self.radios]) as read:
+            start = self.t
+            self.w.scan()
+        self.assertEqual((read.call_count, self.t - start), (2, 2))
+        self.assertEqual(self.w.views[LOW]["phase"], "HEALTHY")
+        self.assertIsNone(self.w.views[LOW]["last_incomplete"])
+        self.assertEqual(self.w.views[HIGH]["streak"], 0)
+        self.assertFalse(self.ops)
+
+    def test_persistent_mismatch_stays_unknown(self):
+        self.radios[LOW].update(count=3, inventory_complete=False)
+        with patch.object(radio, "inventory", return_value=self.radios) as read:
+            self.w.scan()
+        self.assertEqual(read.call_count, 2)
+        self.assertEqual(self.w.views[LOW]["phase"], "UNKNOWN")
+        self.assertEqual(self.w.views[LOW]["reason"], "inventory")
+        self.assertEqual(self.w.views[LOW]["incomplete_checks"], 1)
+
+    def test_authentication_is_not_a_radio_failure(self):
+        self.radios[LOW].update(count=3, inventory_complete=False, pending_auth=1)
+        self.no_action()
+        v = self.w.views[LOW]
+        self.assertEqual((v["phase"], v["inhibit"]), ("HEALTHY", "authenticating"))
+        self.assertEqual((v["associated"], v["pending_auth"], v["reachable"]), (3, 1, 2))
+        self.assertFalse(v["complete"])
+        self.assertIsNone(v["last_anomaly"])
+        self.assertNotIn("incomplete_checks", v)
+        self.assertFalse(self.w.detector.votes[HIGH])
+        self.radios[LOW] = ap(LOW, 2412, [6, 7])
+        self.w.scan()
+        self.assertTrue(self.w.views[LOW]["complete"])
+        self.assertFalse(self.w.views[LOW]["pending_auth"])
+
+    def test_pending_station_alone_cannot_report_healthy(self):
+        self.radios[LOW].update(count=1, clients={}, inventory_complete=False, pending_auth=1)
+        self.no_action()
+        self.assertEqual(self.w.views[LOW]["phase"], "AUTHENTICATING")
+        self.assertEqual(self.w.views[LOW]["reachable"], 0)
+
+    def test_pending_with_no_replies_cannot_mask_failure_or_trigger_reset(self):
+        self.radios[HIGH].update(count=6, inventory_complete=False, pending_auth=1)
+        self.no_action()
+        self.assertEqual(self.w.views[HIGH]["phase"], "DEGRADED")
+        self.assertEqual(self.w.views[HIGH]["streak"], 0)
+
+    def test_no_retry_for_control_failure_or_normal_scan(self):
+        self.radios[HIGH].update(valid=False, error="control", inventory_complete=False)
+        with patch.object(radio, "inventory", return_value=self.radios) as read:
+            self.w.scan()
+        read.assert_called_once_with()
+        self.assertEqual(self.w.views[HIGH]["reason"], "control")
+
+    def test_stop_during_inventory_wait(self):
+        self.radios[LOW].update(count=3, inventory_complete=False)
+        with patch.object(self.w.stop, "wait", return_value=True), patch.object(
+            radio, "inventory", return_value=self.radios
+        ) as read:
+            self.w.scan()
+        read.assert_called_once_with()
+        self.assertFalse(self.w.views)
+        self.assertFalse(self.ops)
+
     def test_client_heartbeat_without_paired_replies(self):
         for c in self.radios[HIGH]["clients"].values():
             c["pairs"] = 0
@@ -592,6 +658,29 @@ class Adapters(unittest.TestCase):
         self.assertEqual(radio.stations(host, iw)[MACS[0]]["age"], 23)
         self.assertFalse(radio.stations(host.replace("[AUTHORIZED]", ""), iw))
         self.assertFalse(radio.stations(host, iw + "  authorized: no\n"))
+
+    def test_only_matching_explicit_pending_states_are_accepted(self):
+        a, b = MACS[:2]
+        host = f"{a}\nflags=[AUTH][ASSOC][AUTHORIZED]\n{b}\nflags=[AUTH][ASSOC]\n"
+        iw = (f"Station {a}\n authorized: yes\nStation {b}\n authenticated: yes\n"
+              " associated: yes\n authorized: no\n")
+        snapshot = dict(count=2, inventory_complete=True)
+        self.assertEqual(list(radio.stations(host, iw, snapshot=snapshot)), [a])
+        self.assertEqual(snapshot["pending_auth"], 1)
+        self.assertFalse(snapshot["inventory_complete"])
+        for h, driver, count in (
+            (host, iw, 3), (host, iw, 1), (host, iw + iw, 2), (host + host, iw, 2),
+            (host, iw.replace("authorized: no", ""), 2),
+            (host, iw.replace("authorized: no", "authorized: yes"), 2),
+            (host, iw.replace("associated: yes", "associated: no"), 2),
+            (host, iw.replace(b, MACS[2]), 2),
+            (host.replace("[ASSOC]\n", "\n"), iw, 2),
+        ):
+            with self.subTest(driver=driver, count=count):
+                snapshot = dict(count=count, inventory_complete=True)
+                radio.stations(h, driver, snapshot=snapshot)
+                self.assertEqual(snapshot["pending_auth"], 0)
+                self.assertFalse(snapshot["inventory_complete"])
 
     def test_fdb_neighbors_conflict(self):
         addr = MACS[0]

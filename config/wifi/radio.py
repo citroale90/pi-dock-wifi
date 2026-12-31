@@ -95,18 +95,27 @@ def standard(data):
     return None
 
 
-def stations(host, iw):
+def stations(host, iw, *, snapshot=None):
+    """Only authorised stations can be probed. Keep pending identities local."""
     flags = {}
+    unique = True
     key = None
     for line in host.lower().splitlines():
         if MAC.fullmatch(line):
             key = line
+            if key in flags:
+                unique = False
             flags[key] = set()
         elif key and line.startswith("flags="):
             flags[key] = set(re.findall(r"\[(\w+)\]", line))
     result = {}
+    seen = set()
+    pending = 0
     for block in re.split(r"^Station ", iw, flags=re.M)[1:]:
         key = block.split()[0].lower()
+        if key in seen:
+            unique = False
+        seen.add(key)
         if not MAC.fullmatch(key) or key not in flags:
             continue
         data = {
@@ -115,7 +124,17 @@ def stations(host, iw):
                 line.split(":", 1) for line in block.splitlines()[1:] if ":" in line
             )
         }
-        if not {"assoc", "auth", "authorized"} <= flags[key]:
+        if not {"assoc", "auth"} <= flags[key]:
+            continue
+        if "authorized" not in flags[key]:
+            # Missing driver fields or contradictory flags are not evidence
+            # of an association waiting for the WPA exchange.
+            if (
+                data.get("authenticated") == "yes"
+                and data.get("associated") == "yes"
+                and data.get("authorized") == "no"
+            ):
+                pending += 1
             continue
         if any(
             data.get(k, "yes") != "yes"
@@ -143,6 +162,13 @@ def stations(host, iw):
             sleep=bool({"ps", "powersave"} & flags[key])
             or data.get("power save", "").lower() in ("yes", "on"),
         )
+    if snapshot is not None:
+        matched = (
+            snapshot["inventory_complete"] and unique and seen == flags.keys()
+            and len(seen) == snapshot["count"] == len(result) + pending
+        )
+        snapshot["pending_auth"] = pending if matched else 0
+        snapshot["inventory_complete"] = matched and not pending
     return result
 
 
@@ -458,11 +484,11 @@ def read_radio(iface, repeaters=None):
         if not r["forward"] or not r["bridge_up"] or not MAC.fullmatch(r["mac"]):
             raise Error("bridge")
         clients = stations(
-            cli(iface, "all_sta"), command("iw", "dev", iface, "station", "dump")
+            cli(iface, "all_sta"), command("iw", "dev", iface, "station", "dump"),
+            snapshot=r,
         )
-        r["inventory_complete"] = r["inventory_complete"] and r["count"] == len(clients)
         r.update(clients=clients, count=max(len(clients), r["count"]))
-        if r["count"] > 128 or (not clients and r["count"]):
+        if r["count"] > 128 or (not clients and r["count"] and not r["pending_auth"]):
             raise Error("inventory")
         names = {}
         resolve(

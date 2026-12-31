@@ -120,6 +120,7 @@
       }
     }
   }
+  let inventory='ready';
   window.addEventListener('DOMContentLoaded',()=>{
     const label=document.createElement('label'),select=document.createElement('select');
     label.textContent=t('Demo · Repeater','Demo · Ripetitore');select.id='demoRepeater';
@@ -130,7 +131,21 @@
     select.onchange=()=>{
       scenario=select.value;refreshRepeaters();window.dispatchEvent(new Event('pdw:refresh'));
     };
-    label.append(select);document.getElementById('wifiWatch').prepend(label);
+    label.append(select);
+    const wifi=document.createElement('label'),mode=document.createElement('select');
+    wifi.textContent=t('Demo · 2.4 GHz','Demo · 2,4 GHz');
+    mode.id='demoInventory';
+    for(const [key,title] of [['ready',t('Complete','Completo')],
+      ['auth',t('Client authenticating','Client in autenticazione')],
+      ['missing',t('Incomplete inventory','Inventario incompleto')]]){
+      mode.add(new Option(title,key));
+    }
+    mode.onchange=()=>{
+      inventory=mode.value;
+      window.dispatchEvent(new Event('pdw:refresh'));
+    };
+    wifi.append(mode);
+    document.getElementById('wifiWatch').prepend(label,wifi);
   });
   // Only network diagnostics follow this scenario. The other demo panels stay live.
   let standby='ready';
@@ -240,7 +255,8 @@
       const id=String(Date.now());
       status.last_request={id,result:'checked'};
       log('watchdog  '+radio.iface+'  '+data.action);
-      if(data.action==='recover' && data.confirm && !radio.inhibit && status.config.mode==='auto'){
+      if(data.action==='recover' && data.confirm && !radio.inhibit && status.config.mode==='auto'
+          && (radio.iface!==interfaces[0] || inventory==='ready')){
         Object.assign(radio,{phase:'RECOVERING',result:'pending',last_reason:'manual',total:radio.total+1});
         setTimeout(()=>{
           Object.assign(radio,{phase:'COOLDOWN',at:now(),last_recovery:now(),inhibit:'cooldown',cooldown:status.config.cooldown,result:'restored'});
@@ -249,6 +265,13 @@
         },3000);
       }
       return response({id});
+    }
+    const low=interfaces[0],r=status.radios[low];
+    if(inventory!=='ready' && !r.inhibit && status.config.mode!=='off'){
+      const partial={...r,associated:r.associated+1,complete:false};
+      if(inventory==='auth')Object.assign(partial,{pending_auth:1,inhibit:'authenticating'});
+      else Object.assign(partial,{phase:'UNKNOWN',reason:'inventory',incomplete_checks:2});
+      return response({...status,radios:{...status.radios,[low]:partial}});
     }
     return response(status);
   }

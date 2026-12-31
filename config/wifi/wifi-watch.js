@@ -6,6 +6,8 @@
   const endpoint = '/cgi-bin/wifi.sh';
   const labels = {
     HEALTHY:t('Regolare','Healthy'), SUSPECT:t('Sospetta','Suspect'),
+    AUTHENTICATING:t('Autenticazione','Authenticating'),
+    authenticating:t('Recupero sospeso durante l’autenticazione','Recovery paused during authentication'),
     DEGRADED:t('Degradata','Degraded'), BLOCKED:t('Blocco confermato','Confirmed stall'),
     UNKNOWN:t('Dati insufficienti','Insufficient data'), FAILED:t('Recupero fallito','Recovery failed'),
     RECOVERING:t('Recupero in corso','Recovering'), COOLDOWN:t('In attesa','Cooldown'),
@@ -206,6 +208,7 @@
     const why=r.last_anomaly_reason?' · '+msg(r.last_anomaly_reason):'';
     row(t('Ultima anomalia','Last anomaly'),fmt(r.last_anomaly)+why);
     if(!paused&&!s.stale){
+      if(r.pending_auth)row(t('In autenticazione','Authenticating clients'),r.pending_auth);
       if(r.incomplete_checks>1)row(t('Letture incomplete di fila','Consecutive incomplete checks'),r.incomplete_checks);
       if(r.repeaters)row(t('Ripetitori · client a valle','Repeaters · downstream clients'),r.repeaters+' · '+r.downstream);
       if(r.repeaters&&r.direct!=null)row(t('Liste dirette','Direct lists'),r.direct+' / '+r.repeaters);

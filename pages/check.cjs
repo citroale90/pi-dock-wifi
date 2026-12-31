@@ -124,6 +124,17 @@ async function main() {
         await page.frameLocator('#customIframe').locator('pre').waitFor();
         await page.click('#toggleIframeBtn');
         const cards=page.locator('#wifiWatch article');
+        const low=cards.first(),recover=low.locator('button').last();
+        await page.selectOption('#demoInventory','auth');
+        await low.getByText(lang==='en'?'Authenticating clients':'In autenticazione',{exact:true}).waitFor();
+        assert(await recover.isDisabled());
+        assert.equal(await low.locator('.HEALTHY').count(),1);
+        await page.selectOption('#demoInventory','missing');
+        await low.locator('.UNKNOWN').waitFor();
+        assert(await recover.isDisabled());
+        await page.selectOption('#demoInventory','ready');
+        await low.locator('.HEALTHY').waitFor();
+        assert(await recover.isEnabled());
         await cards.last().locator('button').last().click();
         await page.click('#wifiWatch dialog button.danger');
         await cards.last().locator('.RECOVERING').waitFor();

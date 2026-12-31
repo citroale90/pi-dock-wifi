@@ -458,7 +458,10 @@ class Recorder:
                 or r["count"] != len(r["clients"])
             ):
                 complete = False
-                continue
+                # Keep measurements for authorised peers during a handshake.
+                # Never infer departures from a partial inventory.
+                if not r["valid"] or not r.get("pending_auth"):
+                    continue
             raw, sample, peers = snapshot(
                 r, self.previous.get(name, {}), seconds, self.devices, self.known, now
             )

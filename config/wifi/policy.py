@@ -28,6 +28,7 @@ def metrics(r):
     clients = r["clients"].values()
     return dict(
         associated=r["count"],
+        pending_auth=r.get("pending_auth", 0) if r["valid"] else 0,
         repeaters=sum("repeater" in c for c in clients),
         downstream=sum(c.get("repeater", {}).get("count", 0) for c in clients),
         verifiable=sum(bool(c.get("sent")) for c in clients),
@@ -166,7 +167,15 @@ class Detector:
             or r["count"] != len(r["clients"])
         ):
             votes = {}
-        if r["valid"] and (
+        if (
+            info["pending_auth"]
+            and r["count"] == len(r["clients"]) + info["pending_auth"]
+        ):
+            # Preserve the measured health of authorised clients, including
+            # reference warnings. A partial list still cannot earn votes.
+            if not r["clients"]:
+                state, reason = "AUTHENTICATING", "no_targets"
+        elif r["valid"] and (
             not r.get("inventory_complete", True) or r["count"] != len(r["clients"])
         ):
             state, reason = "UNKNOWN", "inventory"

@@ -197,6 +197,17 @@ class Local(unittest.TestCase):
         self.rec.collect(r, NOW + t, 50 + t, 30, False)
         return insights.report(self.store, 3600, NOW + t)
 
+    def test_authentication_keeps_good_samples_without_synthetic_departures(self):
+        self.observe({"a": lab.ap("a", 2412, [1, 2])})
+        partial = lab.ap("a", 2412, [1])
+        partial.update(count=2, inventory_complete=False, pending_auth=1)
+        for t in (30, 60, 90):
+            self.observe({"a": partial}, t)
+        self.assertEqual(self.rec.known[lab.MACS[0]]["seen"], NOW + 90)
+        self.assertEqual(self.rec.known[lab.MACS[1]]["seen"], NOW)
+        self.assertTrue(self.rec.known[lab.MACS[1]]["online"])
+        self.assertFalse(any(e["kind"] == "leave" for e in self.rec.events))
+
     def test_roaming_missing_and_leave(self):
         mac = lab.MACS[0]
 

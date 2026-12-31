@@ -36,6 +36,14 @@ Un unico processo supervisionato parte dopo il marcatore di avvio, scopre le rad
 5. Con lock esclusivi per worker persistente, comandi Wi-Fi, healthcheck e coda, ricontrolla inventario, WPS, associazioni e sonde immediatamente prima di agire. Scrive la fotografia e prenota in modo persistente un tentativo. Esegue `hostapd_cli -i INTERFACCIA disable`, attende 3 s dopo `OK`, esegue `enable` anche in caso di timeout, eccezione o richiesta di arresto. Prevede fino a tre tentativi immediati di riabilitazione con verifica di `ENABLED`. Il successo richiede anche il ritorno sulla stessa radio con ARP positivo di almeno il minimo configurato dei MAC coinvolti. La verifica dura circa un minuto al massimo, oltre all'ultima lettura limitata.
 6. Il watchdog nuovo non riavvia servizi globali, non cambia moduli, bridge o regole. Il controllo storico di processo continua a gestire i guasti infrastrutturali indipendenti. Rispetta `DISABLED` con socket reattivo e sospende la propria verifica sulla sola radio in recupero tramite un marcatore legato all'avvio. Un nuovo avvio del worker può completare una riabilitazione interrotta nella stessa istanza. Non replica il `disable` e non dichiara successo dopo un arresto anomalo.
 
+### Client in autenticazione
+
+Se i conteggi di hostapd e del driver divergono, il monitor attende due secondi e rilegge una volta tutte le radio per verificare anche gli spostamenti tra bande. Il secondo campione sostituisce il primo. La verifica non contribuisce alla soglia di recupero.
+
+**In autenticazione** conta solo le stazioni associate che entrambe le fonti indicano come ancora prive di autorizzazione. Il totale deve corrispondere esattamente. Le stazioni già autorizzate continuano a essere misurate. Se tutte sono in attesa, il pannello mostra **Autenticazione**. Se i dati restano discordanti mostra **Dati insufficienti**. In entrambi i casi il recupero resta sospeso e lo storico non deduce disconnessioni dai dati parziali.
+
+Nella [demo](https://citroale90.github.io/pi-dock-wifi/) usa **Demo · 2,4 GHz** per confrontare i tre casi con dati simulati.
+
 ### Se la riattivazione fallisce
 
 Prima di un intervento automatico il watchdog ricontrolla le altre radio. Per ogni radio attiva con stazioni associate richiede un inventario coerente e almeno una risposta locale recente, misurata di nuovo dopo le sonde sulla candidata. Un’altra radio in attesa di riattivazione o ancora guasta blocca il ciclo. Una radio vuota o disabilitata volontariamente è neutra.

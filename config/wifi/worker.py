@@ -253,6 +253,19 @@ class Worker:
         if not manual:
             self.continue_recovery()
         radios = radio.inventory(**self.inventory_options())
+        # A station can join or leave between status, all_sta and iw. Re-read
+        # all radios together once before probing, so roaming is resolved on
+        # a single sample. Never retry the last checks before a recovery.
+        recheck = any(
+            not r.get("inventory_complete", True)
+            and (r["valid"] or r["error"] == "inventory")
+            and r["count"] <= 128
+            for r in radios.values()
+        )
+        if recheck:
+            if self.stop.wait(2):
+                return
+            radios = radio.inventory(**self.inventory_options())
         if manual and manual not in radios:
             return
         blocked = self.guard()
@@ -275,7 +288,10 @@ class Worker:
             self.beat()
             radio.check(r, self.cfg)
             limit = self.limit(name)
-            armed = not (blocked or limit or manual) and self.cfg["mode"] != "off"
+            armed = (
+                not (blocked or limit or manual or recheck)
+                and self.cfg["mode"] != "off"
+            )
             if manual:
                 view, qualified = self.detector.inspect(r, self.cfg, time.monotonic())
             else:
@@ -297,6 +313,7 @@ class Worker:
                 clients=sorted(r["clients"])[:128],
                 inhibit=blocked
                 or limit
+                or ("authenticating" if view["pending_auth"] else "")
                 or ("observe" if self.cfg["mode"] == "observe" else ""),
             )
             self.transition(name, r, view)

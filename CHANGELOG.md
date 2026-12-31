@@ -2,6 +2,9 @@
 
 ## In sviluppo / Unreleased
 
+- IT · Il watchdog rilegge una volta gli inventari discordanti e distingue i client in autenticazione dalle anomalie. La demo simula entrambi i casi.
+- EN · The watchdog rechecks inconsistent station lists once and distinguishes clients awaiting authorisation from inventory faults. The demo simulates both cases.
+
 - IT · Un solo sorgente Bash per statistiche e cache, preparazione dei file nel Dockerfile e recupero Ethernet in `monitor_ip.sh`. Le sonde WAN alimentano pannello e log. I dieci moduli Python sono raccolti in `config/wifi/`. Restano invariati i percorsi dei file di configurazione.
 - EN · One Bash collector and cache, explicit asset assembly in the Dockerfile and Ethernet recovery in `monitor_ip.sh`. The WAN log reuses dashboard measurements. All ten runtime Python modules are under `config/wifi/`. Configuration paths are unchanged.
 

@@ -31,6 +31,14 @@ PY
 - Independent histories reset on insufficient evidence. A likely shared fault, DFS/CAC, maintenance, WPS, incomplete association inventory, interface changes, startup or rate limits inhibit action. Before intervention the worker obtains the control, health and request locks, rechecks associations and probes, captures diagnostics, then durably reserves the attempt. A supervisor restarts a failed worker after 10 seconds. An interrupted cycle can retry enabling within the same container instance without another disable.
 - Only `hostapd_cli -i IFACE disable` and `enable` change radio state. Wait 3 seconds after an acknowledged disable. The enable step runs even on timeout or termination, with up to three immediate attempts. Commands time out after 2 seconds. Verified recovery requires acknowledged operations, `ENABLED`, association and fresh ARP responses from the configured minimum of affected clients within about 60 seconds plus a bounded last check. A manual recovery requires one returning client. The old healthcheck still manages independent infrastructure faults. It respects responsive `DISABLED` radios and a scoped marker during recovery. The worker never resets the whole service, driver, bridge or system.
 
+### Clients authenticating
+
+If hostapd and the driver disagree, the monitor waits two seconds and reads all radios once more to account for roaming. The second sample replaces the first. This check earns no recovery votes.
+
+**Authenticating clients** counts associated stations only when both sources agree that authorisation is pending and the totals match exactly. The monitor continues to measure authorised clients. If every station is waiting, the panel shows **Authenticating**. Unexplained discrepancies remain **Insufficient data**. Recovery stays paused and partial readings cannot generate departure events.
+
+Use **Demo · 2.4 GHz** in the [demo](https://citroale90.github.io/pi-dock-wifi/) to compare the three cases with simulated data.
+
 ### If enable fails
 
 Before automatic recovery the worker checks the other APs again after probing the candidate. Each enabled AP with clients must still have a consistent inventory and at least one fresh local reply. A failed or pending reactivation on another radio blocks the cycle. Empty and intentionally disabled APs are neutral.
