@@ -3,6 +3,69 @@
 # Traduzione / Translation: Preparazione host autonoma: esclusi backup privati, storage e spegnimento UPS
 SERVICE_FILE_UDEV="/etc/udev/rules.d/70-persistent-net-names.rules"
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+# ── Wi-Fi 1.8 · Profilo di avvio / Boot profile ────────────────────────────
+# Le regole .link si installano solo in manutenzione. Non modificare il boot
+# se la migrazione è incompleta o ci sono due regole per la stessa radio.
+# Install .link files during maintenance only. Stop on partial or mixed rules.
+wifi_boot_profile() {
+    local dir=$1 rules=$2 role file iface driver path first=
+    local found=0
+    for role in p24 p5 safe; do
+        file="$dir/10-pdw-$role.link"
+        [[ -e "$file" || -L "$file" ]] || continue
+        [[ -f "$file" && -r "$file" && ! -L "$file" ]] || return 1
+        iface=wlan-$role
+        driver=mt7915e
+        if [[ "$role" == safe ]]; then
+            driver=brcmfmac
+        else
+            path=$(sed -n 's/^Path=//p' "$file")
+            [[ "$path" =~ ^[[:alnum:]_.:-]*pci-[[:xdigit:]]{4}:[[:xdigit:]]{2}:[[:xdigit:]]{2}\.[0-7]$ &&
+               "$path" != "$first" ]] || return 1
+            first=$path
+        fi
+        grep -Fxq "Driver=$driver" "$file" && grep -Fxq "Name=$iface" "$file" || return 1
+        found=$((found + 1))
+    done
+    case "$found" in
+        0) echo standard ;;
+        3)
+            if [[ -e "$rules" ]]; then
+                [[ -r "$rules" ]] || return 1
+                if grep -Eq '^[^#]*NAME[[:space:]]*:?="wlan[01]"' "$rules"; then return 1; fi
+            fi
+            echo mapped ;;
+        *) return 1 ;;
+    esac
+}
+
+# Verifica in sola lettura. Non esegue il provisioning e non riavvia l'host.
+# Read-only check. No provisioning or reboot.
+if [[ "${BASH_SOURCE[0]}" == "$0" && ( $# == 0 || "${1:-}" == --check-wifi ) ]]; then
+    WIFI_BOOT=$(wifi_boot_profile /etc/systemd/network "$SERVICE_FILE_UDEV") || {
+        echo 'Wi-Fi: controllare .link e udev / check .link and udev rules' >&2
+        exit 1
+    }
+    if [[ "${1:-}" == --check-wifi ]]; then
+        [[ $# == 1 ]] || exit 2
+        for profile in 46w 56w emergency; do
+            [[ -s "$PROJECT_DIR/config/hostapd/hostapd_$profile.conf.template" ]] || exit 1
+        done
+        [[ -r /boot/firmware/config.txt ]] || exit 1
+        printf 'Wi-Fi profile=%s\n' "$WIFI_BOOT"
+        if grep -Eq '^[[:space:]]*dtoverlay=disable-wifi([[:space:]#]|$)' /boot/firmware/config.txt; then
+            echo 'disable-wifi=present'
+            [[ "$WIFI_BOOT" == standard ]] || exit 1
+        else
+            echo 'disable-wifi=absent'
+            [[ "$WIFI_BOOT" == mapped ]] || exit 1
+        fi
+        exit 0
+    fi
+fi
+# ── Fine profilo Wi-Fi / End Wi-Fi profile ─────────────────────────────────
+
 if [[ "${BASH_SOURCE[0]}" == "$0" && "${1:-}" == --setup-podman ]]; then
     shift
     exec sudo /bin/bash "$PROJECT_DIR/provision/setup-podman.sh" "$@"
@@ -70,6 +133,7 @@ read_wifi_mac_addresses() {
 
 
 create_persistent_net_names_rule() {
+    [[ "${WIFI_BOOT:-standard}" != mapped ]] || return 0
     [ -f "$SERVICE_FILE_UDEV" ] && return
 
     if ! read_wifi_mac_addresses; then
@@ -101,6 +165,7 @@ ensure_add_necessary_overlay() {
     )
 
     for LINE in "${REQUIRED_LINES[@]}"; do
+        [[ "$LINE" != dtoverlay=disable-wifi || "${WIFI_BOOT:-standard}" != mapped ]] || continue
         if ! grep -qx "$LINE" "$CONFIG"; then
             echo "$LINE" | sudo tee -a "$CONFIG" > /dev/null
             NEED_REBOOT=1
@@ -149,10 +214,10 @@ ensure_irq_affinity() {
 
     # ── 1. Script (crea se manca O se versione obsoleta) ─────────────────────
     # Traduzione / Translation: 1. Create the script when missing or outdated
-    if [ ! -f "$SCRIPT_PATH" ] || ! grep -q "SCRIPT_VERSION=1" "$SCRIPT_PATH"; then
+    if [ ! -f "$SCRIPT_PATH" ] || grep -qx '# SCRIPT_VERSION=1' "$SCRIPT_PATH"; then
         sudo tee "$SCRIPT_PATH" > /dev/null <<'END_SCRIPT'
 #!/bin/bash
-# SCRIPT_VERSION=1
+# SCRIPT_VERSION=1.8
 # IRQ affinity pi-router -- mask: 1=CPU0 2=CPU1 4=CPU2 8=CPU3
 # Layout: CPU0 sistema | CPU1 WiFi (NAPI) | CPU2 eth0+audio | CPU3 SSD UAS.
 # I numeri IRQ cambiano tra boot: risoluzione per nome da /proc/interrupts.
@@ -165,7 +230,7 @@ set_affinity() {
     local irq
     for irq in $(grep "$pattern" /proc/interrupts | awk -F: '{print $1}' | tr -d ' '); do
         echo "$mask" > "/proc/irq/$irq/smp_affinity" 2>/dev/null && \
-            pdw_echo "IRQ $irq ($pattern) -> mask $mask"
+            echo "IRQ $irq ($pattern) -> mask $mask"
     done
 }
 
@@ -175,7 +240,11 @@ set_affinity "eth0"          4   # ethernet               -> CPU2 | IT/EN: Ether
 
 # mt7915e: affinity MSI non supportata (brcmstb) -> threaded NAPI su CPU1.
 # Traduzione / Translation: mt7915e MSI affinity is unsupported by brcmstb; use threaded NAPI on CPU1
-for iface in wlan0 wlan1; do
+radios=(wlan0 wlan1)
+if [[ -f /etc/systemd/network/10-pdw-p24.link && -f /etc/systemd/network/10-pdw-p5.link ]]; then
+    radios=(wlan-p24 wlan-p5)
+fi
+for iface in "${radios[@]}"; do
     [ -e "/sys/class/net/$iface" ] || continue
     echo 1 > "/sys/class/net/$iface/threaded" 2>/dev/null
     # RPS di riserva per il path non-NAPI (mask 2 = CPU1)
@@ -185,8 +254,8 @@ for iface in wlan0 wlan1; do
     done
 done
 sleep 1
-for pid in $(pgrep -f '^napi/wlan'); do
-    taskset -pc 1 "$pid" >/dev/null 2>&1 && pdw_echo "napi pid $pid -> CPU1"
+for pid in $(pgrep -f '^napi/wlan(0|1|-p24|-p5)(-|$)'); do
+    taskset -pc 1 "$pid" >/dev/null 2>&1 && echo "napi pid $pid -> CPU1"
 done
 
 exit 0
@@ -355,6 +424,7 @@ fi
 
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    [[ $# == 0 ]] || { echo 'Usage: start_system.sh [--check-wifi | --setup-podman]' >&2; exit 2; }
     ensure_packages
     create_persistent_net_names_rule
     ensure_add_necessary_overlay

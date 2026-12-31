@@ -2,6 +2,7 @@
 
 import concurrent.futures
 import http.client
+import math
 import json
 import os
 import ipaddress
@@ -11,6 +12,7 @@ import subprocess
 import time
 from pathlib import Path
 
+import insights
 import network
 from router import Control
 from storage import IFACE, Store, atomic, read
@@ -87,6 +89,26 @@ def dns(ip, port, host):
     return bool(re.search(r"\sIN\s+A\s+\d", result))
 
 
+def link_report(obj, now):
+    """Bounded, anonymous telemetry only. A stale report is never a failed WAN."""
+    if not isinstance(obj, dict) or obj.get("schema") != "pi-link/1":
+        return None
+    stamp = obj.get("at")
+    if type(stamp) is not int or not -2 <= now - stamp <= 45:
+        return None
+    data = {"at": stamp}
+    for key in ("online", "ipv4"):
+        if type(obj.get(key)) is bool:
+            data[key] = obj[key]
+    for key, low, high in (("rtt", 0, 60000), ("snr", -40, 60), ("idle", 0, 60000)):
+        value = obj.get(key)
+        if type(value) in (float, int) and low <= value <= high:
+            data[key] = round(value, 1)
+    if obj.get("quality") in ("normal", "degraded", "waiting", "watch"):
+        data["quality"] = obj["quality"]
+    return data
+
+
 def modem(gateway, endpoint):
     if not gateway or not endpoint or not ipaddress.IPv4Address(gateway).is_private:
         return None
@@ -96,8 +118,16 @@ def modem(gateway, endpoint):
         conn.request("GET", "/" + path, headers={"Accept": "application/json"})
         resp = conn.getresponse()
         if resp.status != 200:
-            return False if resp.status == 503 else None
-        obj = json.loads(resp.read(8193))
+            return False if resp.status == 503 and path == "healthz" else None
+        raw = resp.read(8193)
+        if len(raw) > 8192:
+            return None
+        try:
+            obj = json.loads(raw)
+        except (ValueError, RecursionError):
+            return None
+        if path == "api/router-link" or isinstance(obj, dict) and "schema" in obj:
+            return link_report(obj, int(time.time()))
         if isinstance(obj, dict):
             status = obj.get("online", obj.get("ok") if path == "healthz" else None)
             if type(status) is bool:
@@ -147,11 +177,76 @@ def channels(series, now):
     return rows
 
 
+def hourly(series, now):
+    """Reuse the existing archive. Count only real observations, grouped by RF channel."""
+    groups = {}
+    hour = int(now // 3600)
+    for name, points in series.items():
+        for point in points:
+            stamp, freq = point.get("at"), point.get("freq")
+            if type(stamp) not in (int, float) or not (hour-23)*3600 <= stamp <= now:
+                continue
+            if type(freq) is not int or freq <= 0:
+                continue
+            key = (int(stamp//3600)*3600, name, freq)
+            groups.setdefault(key, []).append(point)
+    result = []
+    for (at, iface, freq), group in sorted(groups.items(), reverse=True):
+        row = dict(at=at, iface=iface, freq=freq, samples=len(group))
+        for key in ("busy", "latency", "count", "noise"):
+            values = [p[key] for p in group if type(p.get(key)) in (int, float)
+                      and math.isfinite(p[key])]
+            row[key] = round(statistics.median(values), 1) if values else None
+            if key == "busy":
+                row["valid"] = len(values)
+                row["crowded"] = len(values) >= 3 and row[key] >= 75
+        result.append(row)
+    return result[:128]
+
+
+def pressure():
+    line = Path("/proc/pressure/cpu").read_text().splitlines()[0]
+    return round(float(dict(x.split("=") for x in line.split()[1:])["avg60"]), 1)
+
+
+def causes(checks, carrier, link, radios):
+    """Concurrent indications, never inputs to recovery or WAN failover."""
+    issues = []
+    if carrier is False:
+        issues.append("ethernet")
+    if checks.get("bridge") is False:
+        issues.append("bridge")
+    elif any(r.get("phase") in ("BLOCKED", "FAILED", "DEGRADED")
+             or r.get("state") == "ENABLED" and r.get("up") is False
+             for r in radios.values()):
+        issues.append("wifi")
+    if checks.get("dhcp") is False:
+        issues.append("dhcp")
+    if checks.get("pihole") is False:
+        issues.append("pihole")
+    elif checks.get("dns") is False:
+        issues.append("dns")
+    if carrier is not False:
+        if checks.get("route") is False:
+            issues.append("route")
+        elif link.get("ipv4") is False:
+            issues.append("mobile")
+        elif link.get("online") is False:
+            issues.append("upstream")
+        elif link.get("quality") == "degraded":
+            issues.append("slow")
+        elif checks.get("internet") is False:
+            issues.append("path" if link.get("online") else "probes")
+        elif checks.get("gateway") is False:
+            issues.append("gateway")
+    return issues
+
+
 def sample(store, c, prior):
     now = int(time.time())
     status = read(store.status, {})
     radios = status.get("radios", {})
-    live = read(store.run / "observations.json", {})
+    live = insights.combined(store)
     main = os.getenv("INTERNET")
     routes = maybe(network.routes) or []
     gw = next(
@@ -211,7 +306,10 @@ def sample(store, c, prior):
     fresh = (
         0 <= now - status.get("at", 0) <= max(105, store.config()["interval"] * 2 + 30)
     )
+    link = api if isinstance(api, dict) else {}
+    carrier = maybe(lambda: bool(int((stats.parent / "carrier").read_text())))
     checks = dict(
+        ethernet=carrier,
         wifi=all(
             r.get("state") == "ENABLED" and r.get("phase") == "HEALTHY"
             for r in radios.values()
@@ -227,13 +325,18 @@ def sample(store, c, prior):
         pihole=filter_dns,
         route=bool(gw),
         gateway=None if rtt is None else reachable(rtt),
-        modem=api,
+        modem=link.get("online") if link else api,
         internet=internet,
         secondary=alternate,
     )
     return dict(
         at=now,
         checks=checks,
+        link=link,
+        issues=causes(checks, carrier, link, radios if fresh else {}),
+        hourly=maybe(hourly, live.get("series", {}), now) or [],
+        cpu_wait=maybe(pressure),
+        weight=maybe(lambda: int(Path("/sys/fs/cgroup/cpu.weight").read_text())),
         latency=latency,
         gateway_ms=rtt,
         extra=extra,
@@ -251,7 +354,7 @@ def metrics(d):
     for k, v in d.get("checks", {}).items():
         if type(v) is bool and re.fullmatch("[a-z_]+", k):
             yield 'pdw_check{check="' + k + '"} ' + str(int(v))
-    for k in ("conntrack", "latency", "gateway_ms", "rate", "extra"):
+    for k in ("conntrack", "latency", "gateway_ms", "rate", "extra", "cpu_wait", "weight"):
         if type(d.get(k)) in (int, float):
             yield f"pdw_{k} {d[k]}"
 
@@ -267,6 +370,20 @@ class Monitor:
         self.due = self.beat = self.retry = 0
         self.streak = {}
         self.pool = concurrent.futures.ThreadPoolExecutor(1)
+        self.standby = None
+        self.standby_due = 0
+
+    def poll_standby(self, now):
+        # A stuck driver must never delay the heartbeat or a settings rollback.
+        if not os.getenv("WIFI_STANDBY") or now < self.standby_due:
+            return
+        self.standby_due = now + 10
+        if self.standby is not None and self.standby.poll() is None:
+            return
+        self.standby = subprocess.Popen(
+            ["/bin/bash", str(Path(__file__).with_name("standby.sh")), "poll"],
+            stdin=subprocess.DEVNULL,
+        )
 
     def poll(self):
         now = time.monotonic()
@@ -280,6 +397,7 @@ class Monitor:
                 atomic(self.alive, {"at": int(time.time())})
                 self.beat = now
             c = ctl.active
+            self.poll_standby(now)
             if ctl.pending.exists() or not c:
                 self.streak.clear()
                 return
@@ -317,6 +435,12 @@ class Monitor:
 
     def close(self):
         self.pool.shutdown(wait=False)
+        if self.standby is not None and self.standby.poll() is None:
+            try:
+                self.standby.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.standby.terminate()
+                self.standby.wait(timeout=3)
         self.alive.unlink(missing_ok=True)
         if self.control.pending.exists():
             self.control.tick(network.change, stop=True)

@@ -10,7 +10,8 @@ def enrich(source):
     edits = [
         (
             'stations=$(iw dev "$iface" station dump 2>/dev/null)',
-            'stations=$(iw dev "$iface" station dump 2>/dev/null) || exit 1',
+            'stations=$(iw dev "$iface" station dump 2>/dev/null) || '
+            '{ [[ -n "$standby" ]] && continue; exit 1; }',
         ),
         (
             '$1=="signal:" {signal[m]=$2}',
@@ -34,6 +35,22 @@ def enrich(source):
         'for file in "$phy"/hwmon*/temp1_input; do',
         'for file in "$phy"/hwmon*/temp1_input "$phy"/hwmon/hwmon*/temp1_input; do',
     )
+    # The rescue port is read-only. Never add it to the recovery target list.
+    loop = 'for iface in "$AP_INTERFACE1" "$AP_INTERFACE2"; do'
+    if source.count(loop) == 1:
+        source = source.replace('if [[ "$iface" == "$AP_INTERFACE1" ]]; then deny=',
+                                'if [[ "$iface" == "$AP_INTERFACE1" || "$iface" == "$standby" ]]; then deny=')
+        source = source.replace(loop, r'''standby=
+rescue=/run/pi-dock-wifi/wifi
+if [[ -f "$rescue/standby.owner" && -f "$rescue/standby.json" ]]; then
+    read -r candidate idx master < "$rescue/standby.owner"
+    if [[ "$candidate" =~ ^[[:alnum:]][[:alnum:]_.-]{0,14}$ &&
+          -S "$rescue/standby-ctrl/$candidate" ]] &&
+       jq -e '(.phase=="active" or .phase=="draining") and (now-.at | .>=0 and .<35)' "$rescue/standby.json" >/dev/null; then
+        standby=$candidate
+    fi
+fi
+for iface in "$AP_INTERFACE1" "$AP_INTERFACE2" "$standby"; do''', 1)
     for before, after in edits:
         if source.count(before) != 1:
             raise ValueError("Unrecognized stats collector: " + before)

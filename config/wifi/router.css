@@ -14,3 +14,16 @@
 .pdw-path .pdw-line {line-height:1.75;overflow-wrap:anywhere}
 .pdw-path [hidden] {display:none!important}
 .pdw-path .pdw-controls button {min-height:36px}
+.pdw-findings {line-height:1.75;overflow-wrap:anywhere}
+.pdw-findings strong,.pdw-busy {color:var(--danger)}
+.pdw-hours {margin:12px 0}
+.pdw-hours-list {max-height:21rem;overflow:auto;background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:0 12px}
+.pdw-hours-row {display:grid;grid-template-columns:1.15fr 1.65fr 1fr 1.15fr .6fr;gap:8px;align-items:center;padding:10px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pdw-hours-row+.pdw-hours-row {border-top:1px solid var(--border)}
+@media(max-width:680px){
+  .pdw-hours-row {grid-template-columns:repeat(3,minmax(0,1fr));font-size:.8rem}
+  .pdw-hours-row:first-child {display:none}
+  .pdw-hours-row:nth-child(2) {border:0}
+  .pdw-hours-row span:nth-child(2) {grid-column:span 2;text-align:right}
+  .pdw-hours-row span:nth-child(n+3)::before {content:attr(data-title);display:block;color:var(--text-muted);font-size:.72rem}
+}

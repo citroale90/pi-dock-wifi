@@ -217,6 +217,17 @@ start_hostapd() {
     # Traduzione / Translation: Wait for the Wi-Fi interfaces to be ready
     sleep 3
 
+    # Avvio senza le due schede principali. Nessuna seconda rete o DHCP.
+    # Cold boot with both main radios absent. Continue with the usual LAN.
+    if [[ -n "${WIFI_STANDBY:-}" && ! -e "/sys/class/net/$AP_INTERFACE1" &&
+          ! -e "/sys/class/net/$AP_INTERFACE2" ]]; then
+        if bash /opt/pi-dock-wifi/wifi/standby.sh boot; then
+            log "[WARN] Standby Wi-Fi active"
+            touch "$FIRST_RUN_FLAG" || return 1
+            return 0
+        fi
+    fi
+
     if [ -z "$CONFIG_FILES" ]; then
         log "[ERROR] CONFIG_FILES vuota"
         exit 1

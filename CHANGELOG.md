@@ -1,5 +1,19 @@
 # Pi-Dock-Wifi
 
+## 1.8.0 · 2026-12-31
+
+### Italiano
+
+- [AP di riserva](docs/it/RISERVA.md) Broadcom facoltativo con template dedicato `hostapd_emergency.conf.template` basato su AP24. Condivide bridge, SSID e credenziali della rete a 2,4 GHz. Preparazione offline in Bash, verifica del guasto e rientro senza espulsione forzata dei client.
+- Diagnostica oraria, attesa CPU e confronto facoltativo con Pi Modem. Priorità CPU relativa per router e Pi-hole nel Compose.
+- `start_system.sh --check-wifi` controlla i template, la modalità di assegnazione dei nomi e la presenza di `disable-wifi` senza modificare il sistema. Il provisioning riconosce le tre regole di manutenzione e si ferma se la migrazione è incompleta.
+
+### English
+
+- Optional Broadcom [standby AP](docs/en/STANDBY.md) with its own AP24-based `hostapd_emergency.conf.template`. It shares the 2.4 GHz bridge, SSID and credentials. Offline Bash preparation, outage checks and gradual return without forced client eviction.
+- Hourly radio diagnostics, CPU wait and optional Pi Modem comparison. Relative CPU priority for the router and Pi-hole in Compose.
+- `start_system.sh --check-wifi` checks the templates, naming mode and presence of `disable-wifi` without changing the host. Provisioning recognizes the three maintenance rules and stops on incomplete migrations.
+
 ## 1.7.0 · 2026-12-31
 
 ### Italiano

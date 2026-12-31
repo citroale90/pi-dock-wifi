@@ -1,0 +1,72 @@
+# ==============================================================================
+# hostapd_emergency.conf.template — AP di emergenza / Emergency access point
+# Raspberry Pi · Broadcom integrato / Onboard Broadcom · brcmfmac
+# ==============================================================================
+#
+# Profilo radio AP24. I valori PDW_ sono forniti da standby.sh.
+# AP24 radio profile. standby.sh supplies the PDW_ values.
+# Le sole credenziali sono quelle di rete già definite in .env.
+# The existing network credentials in .env are shared by both access points.
+
+
+# ------------------------------------------------------------------------------
+# Interfaccia e driver / Interface and driver
+# Il bridge è quello della LAN. Solo la riserva usa questo socket di controllo.
+# Join the existing LAN bridge. The control socket belongs to the standby AP.
+# ------------------------------------------------------------------------------
+interface=${WIFI_STANDBY}
+driver=nl80211
+bridge=${PDW_BRIDGE}
+ctrl_interface=${PDW_CTRL}
+ctrl_interface_group=0
+
+
+# ------------------------------------------------------------------------------
+# Identità della rete principale / Main network credentials
+# ------------------------------------------------------------------------------
+ssid=${SSID1}
+wpa_passphrase=${WPA_PASSPHRASE1}
+
+
+# ------------------------------------------------------------------------------
+# Banda e canale / Band and channel
+# Il canale predefinito è 6. Il codice paese segue la rete locale.
+# Default to channel 6 and follow the LAN country setting.
+# ------------------------------------------------------------------------------
+hw_mode=g
+channel=${WIFI_STANDBY_CHANNEL}
+country_code=${PDW_COUNTRY}
+
+
+# ------------------------------------------------------------------------------
+# Sicurezza / Security — WPA2-Personal (AES/CCMP)
+# Visibilità e accesso seguono la rete locale. WPS resta disattivato.
+# Follow the LAN visibility and access policy. Leave WPS disabled.
+# ------------------------------------------------------------------------------
+macaddr_acl=${PDW_ACL}
+auth_algs=1
+ignore_broadcast_ssid=${PDW_HIDDEN}
+
+wpa=2
+wpa_key_mgmt=WPA-PSK
+wpa_pairwise=CCMP
+rsn_pairwise=CCMP
+
+
+# ------------------------------------------------------------------------------
+# IEEE 802.11n (Wi-Fi 4), 20 MHz
+# Sul Broadcom usiamo Short GI solo a 20 MHz.
+# The onboard Broadcom uses short guard intervals at 20 MHz only.
+# ------------------------------------------------------------------------------
+ieee80211n=1
+wmm_enabled=1
+ht_capab=[SHORT-GI-20]
+
+
+# ------------------------------------------------------------------------------
+# Beacon e risparmio energetico / Beacons and power saving
+# 100 TU equivalgono a 102,4 ms. Il DTIM ricorre ogni due beacon.
+# 100 TU equals 102.4 ms. A DTIM is sent every other beacon.
+# ------------------------------------------------------------------------------
+beacon_int=100
+dtim_period=2

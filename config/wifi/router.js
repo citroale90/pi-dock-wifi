@@ -3,15 +3,74 @@ window.addEventListener('DOMContentLoaded',()=>{
   const {sections,el,button,tr:t}=liveRouter;
   const panel=el('details','pdw-path'),bar=el('summary'),status=el('small','pdw-muted');
   const grid=el('div','pdw-path-grid'),stats=el('div','pdw-line pdw-muted'),hint=el('p','pdw-muted');
+  const findings=el('div','pdw-findings'),hours=el('details','pdw-hours'),table=el('div','pdw-hours-list');
+  hours.append(el('summary',null,t('Qualità Wi-Fi per ora','Hourly Wi-Fi quality')),table);
+  const faults={
+    wifi:t('Radio Wi-Fi in difficoltà','Wi-Fi radio issue'),bridge:t('Bridge non operativo','Bridge down'),
+    ethernet:t('Collegamento Ethernet assente','Ethernet link down'),route:t('Rotta primaria mancante','Primary route missing'),
+    dhcp:t('DHCP locale non rilevato','Local DHCP missing'),dns:t('DNS locale senza risposta valida','Local DNS check failed'),
+    pihole:t('Verifica Pi-hole fallita','Pi-hole check failed'),mobile:t('Modem senza IPv4','Modem has no IPv4'),
+    upstream:t('Sonde del modem senza risposta','Modem probes unanswered'),slow:t('Linea mobile degradata','Mobile connection degraded'),
+    gateway:t('Gateway senza risposta ICMP','No ICMP reply from gateway'),probes:t('Sonde WAN senza risposta','WAN probes unanswered'),
+    path:t('Le sonde rispondono solo dal modem','Only modem probes responded')
+  };
+  const phases={
+    ready:t('In attesa','Ready'),active:t('Attiva','Active'),confirming:t('Verifica guasto','Checking outage'),
+    draining:t('Rientro graduale','Draining'),paused:t('Sospesa','Paused'),
+    cooldown:t('Pausa di sicurezza','Cooldown'),unavailable:t('Non disponibile','Unavailable')
+  };
+  function summary(v,d,old){
+    const ap=v.standby||{},m=d.link||{},now=Date.now()/1000;
+    findings.replaceChildren();
+    if(ap.phase){
+      const recent=now-ap.at>=-5&&now-ap.at<35;
+      const label=recent&&phases[ap.phase]||phases.unavailable;
+      const count=recent&&Number.isInteger(ap.clients)?' · '+ap.clients+' client':'';
+      findings.append(el('div',null,t('Wi-Fi di riserva','Standby Wi-Fi')+' · '+label+count));
+    }
+    if(!old){
+      const notes=(d.issues||[]).filter(k=>!['mobile','upstream','path','slow'].includes(k)||now-m.at<=45)
+        .map(k=>faults[k]).filter(Boolean);
+      if(notes.length)findings.append(el('strong',null,notes.join(' · ')));
+      const line=[];
+      if(m.at && now-m.at<=45){
+        if(Number.isFinite(m.snr))line.push('SINR '+m.snr+' dB');
+        if(Number.isFinite(m.rtt))line.push('RTT '+m.rtt+' ms');
+        if(Number.isFinite(m.idle))line.push(t('a riposo ','idle ')+m.idle+' ms');
+        if(line.length)findings.append(el('div',null,'Pi Modem · '+line.join(' · ')));
+      }
+    }
+    const rows=d.hourly||[];
+    hours.hidden=!rows.length;
+    if(!rows.length||table.dataset.stamp===String(d.at))return;
+    table.dataset.stamp=d.at;
+    const fmt=(n,unit='')=>Number.isFinite(n)?n+unit:'—';
+    const columns=[t('Ora','Hour'),t('Radio','Radio'),t('Occupazione','Airtime'),t('Risposta locale','Local RTT'),t('Client','Clients')];
+    const head=el('div','pdw-hours-row pdw-muted');
+    head.append(...columns.map(c=>el('b',null,c)));
+    table.replaceChildren(head);
+    for(const h of rows){
+      const row=el('div','pdw-hours-row');
+      const at=new Date(h.at*1000).toLocaleString(undefined,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+      const values=[at,h.iface+' · '+h.freq+' MHz',fmt(h.busy,'%'),fmt(h.latency,' ms'),fmt(h.count)];
+      values.forEach((value,i)=>{
+        const cell=el('span',null,value);
+        cell.dataset.title=columns[i];
+        if(i===2&&h.crowded)cell.className='pdw-busy';
+        row.append(cell);
+      });
+      table.append(row);
+    }
+  }
   const setup=el('details'),fields=el('div','pdw-path-form'),notice=el('p','pdw-muted');
   const tools=el('div','pdw-controls'),decision=el('div','pdw-controls'),copies=el('select');
   bar.append(el('strong',null,t('Diagnostica di rete','Network diagnostics')),status);
   notice.setAttribute('role','status');
-  panel.id='pdw-router';panel.append(bar,grid,stats,hint,notice,decision,setup);
+  panel.id='pdw-router';panel.append(bar,findings,grid,stats,hint,hours,notice,decision,setup);
   sections.get('overview').append(panel);
   const api='/cgi-bin/wifi.sh',inputs={},clock=seconds=>new Date(seconds*1000).toLocaleString();
   let view,dirty=false,sending=false,serial=0;
-  const labels={wifi:'Wi-Fi',bridge:'Bridge',dhcp:'DHCP',dns:'DNS',pihole:'Pi-hole',route:t('Rotta WAN','WAN route'),
+  const labels={wifi:'Wi-Fi',bridge:'Bridge',ethernet:'Ethernet',dhcp:'DHCP',dns:'DNS',pihole:'Pi-hole',route:t('Rotta WAN','WAN route'),
     gateway:'Gateway',modem:t('API modem','Modem API'),internet:'Internet',secondary:t('Riserva','Backup')};
   const intro=t('Modifica solo router.conf. La configurazione originale rimane intatta.',
     'Only router.conf changes. Original configuration files stay intact.');
@@ -43,7 +102,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   field('interval',t('Intervallo in secondi','Interval in seconds'));
   field('probes','ICMP',null,'192.0.2.10,192.0.2.11');
   field('lookup',t('Nome da risolvere','DNS lookup'),null,'example.org');
-  field('modem',t('API sul gateway','Gateway API'),null,'8080/healthz');
+  field('modem',t('API sul gateway','Gateway API'),null,'80/api/router-link');
   field('backup',t('Seconda WAN','Secondary WAN'),null,'eth1');
   field('failover',t('Commutazione automatica','Automatic failover'),yn);
   copies.setAttribute('aria-label',t('Copie di router.conf','Backups of router.conf'));
@@ -63,13 +122,17 @@ window.addEventListener('DOMContentLoaded',()=>{
     const d=v.diagnostics||{},old=!d.at||Date.now()/1000-d.at>Math.max(120,Number(v.config.interval)*2);
     status.textContent=d.at?(old?t('Dati scaduti','Stale data'):new Date(d.at*1000).toLocaleTimeString()):t('In attesa','Waiting');
     const checks=d.checks||{};
+    summary(v,d,old);
     grid.replaceChildren(...Object.entries(labels).map(([k,name])=>{
-      const value=old?null:checks[k],box=el('div');
+      const expired=k==='modem'&&d.link?.at&&Date.now()/1000-d.link.at>45;
+      const value=old||expired?null:checks[k],box=el('div');
       box.dataset.state=value==null?'na':value?'ok':'warn';
       box.append(el('span',null,name),el('b',null,value==null?'—':value?'OK':t('Verifica','Check')));
       return box;
     }));
     const parts=[];
+    if(Number.isFinite(d.cpu_wait))parts.push(t('Attesa CPU ','CPU wait ')+d.cpu_wait+'%');
+    if(Number.isFinite(d.weight))parts.push(t('Peso CPU ','CPU weight ')+d.weight);
     for(const [k,name,unit] of [['conntrack','Conntrack','%'],['gateway_ms','Gateway',' ms'],['latency','WAN',' ms'],['extra',t('Δ sotto carico','Loaded Δ'),' ms'],['rate','WAN',' Mbps']]){
       if(Number.isFinite(d[k]))parts.push(name+' '+d[k]+unit);
     }

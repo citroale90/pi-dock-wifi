@@ -58,7 +58,15 @@ async function main() {
         const panel=page.locator('#pdw-router');
         await panel.locator(':scope > summary').click();
         await panel.locator('[data-state=ok]').first().waitFor();
-        await panel.locator('details summary').click();
+        await panel.locator('.pdw-hours > summary').click();
+        assert.match(await panel.locator('.pdw-findings').innerText(),/Standby Wi-Fi|Wi-Fi di riserva/);
+        for(const width of [320,390,768,1280]){
+          await page.setViewportSize({width,height:900});
+          assert.equal(await panel.locator('.pdw-hours-row:not(:first-child):visible').count(),48);
+          assert.ok(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1),lang+' diagnostics '+width);
+        }
+        await panel.locator('.pdw-hours > summary').click();
+        await panel.locator('details:not(.pdw-hours) > summary').click();
         await page.fill('#pdw-interval','45');
         page.once('dialog', d=>d.accept());
         await panel.getByRole('button',{name:/120 s/}).click();

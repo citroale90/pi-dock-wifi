@@ -103,6 +103,8 @@ L’esempio corrisponde a `SSH_HOST=127.0.0.1`, porta 22. Se la destinazione cam
 
 Leggere prima `start_system.sh` e [config.txt](HARDWARE.md#configurazione-del-boot). Lo script conserva le fasi locali dell’originale: pacchetti, nomi persistenti delle radio, overlay, frequenze mancanti, IRQ/NAPI, rfkill, NetworkManager e Avahi.
 
+Su un router già installato, `bash start_system.sh --check-wifi` verifica il [profilo di avvio](RISERVA.md) senza modificare il sistema. Il comando seguente esegue invece la configurazione completa.
+
 ```sh
 bash start_system.sh
 ```
@@ -202,7 +204,9 @@ Consultazione tecnica per area. I file runtime sono già pronti; non serve una f
 | `config/start-scripts/server-routes.sh` | Applica le sole rotte esplicitamente configurate, con `ip route replace` |
 | `config/start-scripts/monitor_ip.sh` | Supervisione IP/uplink e worker di recupero, senza nuovi demoni DHCP |
 | `config/start-scripts/check_nsswitch.sh` | Coerenza risoluzione nomi dell’host |
-| `config/hostapd/*.template` | `interface`, `bridge`, `driver`, SSID, paese/canale, HT/VHT/HE, WPA e WPS delle due radio |
+| `config/hostapd/hostapd_46w.conf.template` | Radio principale MediaTek a 2,4 GHz |
+| `config/hostapd/hostapd_56w.conf.template` | Radio principale MediaTek a 5 GHz |
+| `config/hostapd/hostapd_emergency.conf.template` | [Broadcom di riserva](RISERVA.md) a 2,4 GHz, gestita da `config/wifi/standby.sh` con le stesse credenziali della prima radio |
 | `config/hostapd/4w.deny`, `6w.deny` | Deny list persistite sul filesystem host, vuote alla distribuzione |
 | `config/dhcp/dnsmasq.conf` | `interface=br0`, pool/lease, opzioni DHCP 3/6/121, forward DNS a 15353, dominio locale, prenotazioni e log |
 | `config/dhcp/dhclient.conf` | Opzioni del client DHCP e DNS di riferimento; l’uplink resta gestito da NetworkManager |
@@ -263,7 +267,7 @@ Con rete stabile compaiono circa ogni tre minuti due messaggi indipendenti: `[OK
 
 ## Aggiornamenti e arresto
 
-Per passare dalla 1.0, 1.1, 1.3, 1.4.x, 1.5.0 o 1.6.0 alla **1.7.0** su un router configurato segui la [procedura selettiva](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata). Conserva una copia privata della configurazione e dell’immagine precedente. L’aggiornamento del solo `pi-dock-wifi` interrompe brevemente il Wi-Fi. Le istruzioni sotto riguardano la manutenzione dell’intero stack.
+Per passare dalla 1.0, 1.1, 1.3, 1.4.x, 1.5.0 o 1.6.0 alla **1.8.0** su un router configurato segui la [procedura selettiva](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata). Conserva una copia privata della configurazione e dell’immagine precedente. L’aggiornamento del solo `pi-dock-wifi` interrompe brevemente il Wi-Fi. Le istruzioni sotto riguardano la manutenzione dell’intero stack.
 
 ```sh
 # Immagine ufficiale Pi-hole: il tag resta quello dichiarato nel Compose.

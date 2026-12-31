@@ -154,7 +154,13 @@
     local.seconds=Math.max(0,(local.until||0)-now());
     local.diagnostics={at:now(),checks:{wifi:true,bridge:true,dhcp:true,dns:true,pihole:true,route:true,gateway:true,
       modem:true,internet:true,secondary:null},conntrack:11,rate:42.7,latency:24,extra:3,gateway_ms:0.6,
+      link:{at:now(),snr:9,rtt:28,idle:24,quality:'normal',online:true},cpu_wait:0.4,
+      hourly:Array.from({length:48},(_,i)=>({at:(Math.floor(now()/3600)-Math.floor(i/2))*3600,
+        iface:'wlan'+(i%2),freq:i%2?5180:2437,busy:i%2?14+i%9:i===6?81:47+i%11,
+        crowded:i===6,count:i%2?5:12,latency:i%2?1.8:4.1,samples:12})),
       channels:{wlan0:{busy:47,freq:2437},wlan1:{busy:14,freq:5180}}};
+    local.diagnostics.checks.ethernet=true;
+    local.standby={at:now(),phase:'ready',clients:null};
     return response(local);
   }
   for(const p of Object.values(info.known)){

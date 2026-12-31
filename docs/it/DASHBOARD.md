@@ -1,6 +1,6 @@
 [← README](../../README.md) · [Installazione](GUIDA.md) · [Watchdog](WATCHDOG.md) · [English](../en/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.7.0
+# Dashboard · Pi-Dock-Wifi 1.8.0
 
 Le schermate usano due radio e sette dispositivi simulati. Il dominio, gli indirizzi della rete di esempio, gli alias e le misure sono fittizi. Apri le immagini per leggere i dettagli.
 
@@ -90,6 +90,12 @@ Se Compose non mostra righe, confronta `podman logs --tail=80 pi-dock-wifi` ed e
 Per riprodurre le immagini su un computer di sviluppo con Node.js, Playwright e Chrome, esegui `node tests/screenshots.cjs ./preview`. Il test intercetta le richieste del browser, carica le risorse pubbliche locali e usa soltanto dati simulati. Senza argomento aggiorna direttamente `docs/assets`.
 
 ## Diagnostica di rete
+
+Se il kernel non espone `/proc/pressure/cpu`, la dashboard omette **Attesa CPU**. Il peso relativo del container resta visibile quando il cgroup lo espone. La voce **Wi-Fi di riserva** compare solo quando il supervisore riceve dati sulla riserva.
+
+**Qualità Wi-Fi per ora** raggruppa le misure già archiviate per ora, radio e frequenza. Mostra le mediane di occupazione, risposta locale e client nelle ultime 24 ore di calendario, inclusa quella in corso. L’avviso richiede almeno tre valori validi di occupazione e una mediana del 75% o più. Le ore senza dati restano assenti. **Attesa CPU** misura la pressione negli ultimi 60 secondi. Il peso è quello esposto dal cgroup, se disponibile.
+
+Qui compaiono anche lo stato della [riserva Wi-Fi](RISERVA.md) e le indicazioni su Ethernet, rete locale, DNS e WAN. Con Pi Modem configurato puoi confrontare anche le sonde del modem, il segnale e la latenza. Una misura scaduta viene esclusa. Le indicazioni aiutano la diagnosi e non comandano riavvii o riconnessioni.
 
 Apri **Risorse → Diagnostica di rete**. Il supervisore esistente legge lo stato del watchdog e controlla ogni 60 secondi il bridge, il socket DHCP, il DNS locale, Pi-hole se riconosciuto, la rotta e il gateway. La prova DHCP controlla l’ascolto di dnsmasq senza richiedere un lease. La prova DNS predefinita risolve `localhost.`. Per verificare anche la risoluzione a monte compila `lookup`. Un trattino indica un dato assente, scaduto o disattivato. Un gateway può ignorare ICMP.
 

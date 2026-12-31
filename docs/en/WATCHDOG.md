@@ -1,12 +1,12 @@
 [Guide](GUIDE.md) · [Italiano](../it/WATCHDOG.md) · [Dashboard](DASHBOARD.md) · [Changelog](../../CHANGELOG.md)
 
-# Wi-Fi watchdog 1.7.0
+# Wi-Fi watchdog 1.8.0
 
 A responsive hostapd control socket cannot prove that a station can receive replies from the gateway. The dashboard now separates AP state from real local connectivity. The worker shares the existing container and uses its Python runtime, Linux packet sockets, iproute2, iw, ping and hostapd_cli. It needs no new capabilities, container engine API or Internet access.
 
 ## First-time setup
 
-For a new installation in **Monitor only** mode, run this from the 1.7.0 source directory before starting Compose. The default without a settings file is `auto`. The command preserves existing settings. For migration follow the upgrade procedure below.
+For a new installation in **Monitor only** mode, run this from the 1.8.0 source directory before starting Compose. The default without a settings file is `auto`. The command preserves existing settings. For migration follow the upgrade procedure below.
 
 ```bash
 sudo install -d -m 700 state/wifi
@@ -99,6 +99,8 @@ Green means local responses, yellow suspicion, orange degradation, red confirmed
 Reference devices have priority. A single failure can raise suspicion only. The bind `./state/wifi` preserves `settings.json`, `ledger.json`, `history.json` (40 interventions) and rotating `events.jsonl`. Records may contain private IP and MAC addresses. Kernel warnings are reduced to timestamps and approved codes. Keep these files private and never clear the ledger to bypass the guards. The status and command queue under `/run/pi-dock-wifi/wifi` are temporary. A missing bind or unreadable ledger suspends the worker. For maintenance, create `state/wifi/maintenance`, wait for the UI to confirm and existing work to finish, then remove only that marker when done. Coordinate the legacy service healthcheck separately.
 
 ## Update, verification and rollback
+
+**From 1.7.0** use the [selective Bash procedure](STANDBY.md). Standby is optional. The older migration below updates the observer and dashboard. Older installations also need the Compose, entrypoint and health check changes before using a third radio.
 
 Use the [step-by-step shell procedures](../it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) for Podman rootful or the existing Docker Compose provider. Keep console access throughout maintenance. Recreating the primary container interrupts connectivity. Never run two instances in parallel.
 

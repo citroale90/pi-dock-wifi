@@ -1,6 +1,6 @@
 # ==============================================================================
 # PI-DOCK-WIFI — CONTROLLO DEL ROUTER
-# Router controls · Version 1.7
+# Router controls · Version 1.8
 # ==============================================================================
 #
 # Copia attiva     state/wifi/router.conf
@@ -87,6 +87,8 @@ lookup=
 # API di stato del modem sulla LAN. Solo GET sul gateway IPv4 corrente.
 # Optional modem status endpoint. GET on the current IPv4 gateway only.
 # Formato / Format    port/path    JSON {"online":true} or {"online":false}
+# Pi Modem    80/api/router-link    Solo se autorizzato dal modem.
+# Pi Modem    80/api/router-link    Requires explicit access on the modem.
 # Esempio / Example    modem=8080/status
 modem=
 

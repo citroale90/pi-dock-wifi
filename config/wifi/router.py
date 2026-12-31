@@ -186,6 +186,7 @@ class Control:
             result=read(self.outcome, {}).get("result"),
             ready=0 <= time.time() - alive.get("at", 0) < 30,
             diagnostics=read(self.store.run / "path.json", {}),
+            standby=read(self.store.run / "standby.json", {}),
         )
 
     def submit(self, data, tls=False):

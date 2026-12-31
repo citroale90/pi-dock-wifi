@@ -103,6 +103,8 @@ This example matches `SSH_HOST=127.0.0.1`, port 22. For another target, collect 
 
 Read `start_system.sh` and the [boot configuration guide](HARDWARE.md#boot-configuration) first. The script retains local packages, persistent radio names, overlays, missing clock values, IRQ/NAPI, rfkill, NetworkManager and Avahi setup.
 
+On an existing router, run `bash start_system.sh --check-wifi` to inspect the [boot profile](STANDBY.md) without changing the system. The command below runs full provisioning.
+
 ```sh
 bash start_system.sh
 ```
@@ -202,7 +204,9 @@ Technical reference by area. Runtime files are ready to use; no npm stage is req
 | `config/start-scripts/server-routes.sh` | Explicit extra routes using `ip route replace` |
 | `config/start-scripts/monitor_ip.sh` | Uplink supervision and Ethernet worker, without adding another DHCP daemon |
 | `config/start-scripts/check_nsswitch.sh` | Host name-resolution configuration checks |
-| `config/hostapd/*.template` | Radio/interface/bridge, country/channel, HT/VHT/HE, SSID, WPA and WPS settings |
+| `config/hostapd/hostapd_46w.conf.template` | Primary 2.4 GHz MediaTek radio |
+| `config/hostapd/hostapd_56w.conf.template` | Primary 5 GHz MediaTek radio |
+| `config/hostapd/hostapd_emergency.conf.template` | [Standby Broadcom](STANDBY.md) on 2.4 GHz, managed by `config/wifi/standby.sh` with the first radio’s credentials |
 | `config/hostapd/4w.deny`, `6w.deny` | Host-persisted deny lists, initially empty |
 | `config/dhcp/dnsmasq.conf` | br0 bind, pool/leases, DHCP options 3/6/121, DNS forward, local names and logging |
 | `config/dhcp/dhclient.conf` | DHCP client options and example resolver; NetworkManager still owns uplink |
@@ -259,7 +263,7 @@ Every three minutes or so, a stable router logs two independent messages: `[OK] 
 
 ## Updates and shutdown
 
-To upgrade a configured router from 1.0, 1.1, 1.3, 1.4.x, 1.5.0 or 1.6.0 to **1.7.0**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
+To upgrade a configured router from 1.0, 1.1, 1.3, 1.4.x, 1.5.0 or 1.6.0 to **1.8.0**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
 
 ```sh
 # Official Pi-hole image: the tag remains the one declared in Compose.

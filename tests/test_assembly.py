@@ -11,6 +11,15 @@ EN = ROOT / "i18n/en"
 
 
 class Assembly(unittest.TestCase):
+    def test_emergency_template_is_standby_only(self):
+        compose = (ROOT / "docker-compose.yml").read_text()
+        template = "hostapd_emergency.conf.template"
+        self.assertTrue((ROOT / "config/hostapd" / template).is_file())
+        self.assertEqual(compose.count(f"./config/hostapd/{template}:/etc/hostapd/{template}:ro"), 1)
+        self.assertEqual(re.findall(r"^    - CONFIG_FILES=(.*)$", compose, re.M),
+                         ["/etc/hostapd/hostapd_46w.conf /etc/hostapd/hostapd_56w.conf"])
+        self.assertNotIn(template, (ROOT / "config/entrypoint.sh").read_text())
+
     def test_dashboard_contract(self):
         for text in (IMAGE, (EN / "index.html").read_text()):
             self.assertEqual(text.count('id="wifiWatch"'), 1)
@@ -81,6 +90,7 @@ class Assembly(unittest.TestCase):
                 "config/entrypoint.sh",
                 "config/healthcheck.sh",
                 "config/wifi/supervise.sh",
+                "config/wifi/standby.sh",
                 "config/wifi/wifi.sh",
             )
         ]
@@ -97,7 +107,7 @@ class Assembly(unittest.TestCase):
 
     def test_lifecycle_and_mount(self):
         compose = (ROOT / "docker-compose.yml").read_text()
-        self.assertIn("pi-dock-wifi:1.7.0", compose)
+        self.assertIn("pi-dock-wifi:1.8.0", compose)
         self.assertEqual(compose.count("./state/wifi:/var/lib/pi-dock-wifi/wifi"), 1)
         self.assertNotRegex(compose, r"/(docker|podman)\.sock")
         entry = (ROOT / "config/entrypoint.sh").read_text()

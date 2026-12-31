@@ -10,11 +10,15 @@ services:
   # Traduzione / Translation: PI-DOCK-WIFI: NETWORK AND ACCESS POINT
   # ────────────────────────────────────────────────────────────────────
   pi-dock-wifi:
-    image: pi-dock-wifi:1.7.0
+    image: pi-dock-wifi:1.8.0
     pull_policy: never  # Immagine locale: si aggiorna tramite build. | EN: Local image; update it with a build.
     build: .
     container_name: pi-dock-wifi
     restart: always
+
+    # Priorità CPU relativa durante build e aggiornamenti. Nessun tetto ai core.
+    # Relative CPU priority under contention. No hard CPU quota.
+    cpu_shares: 8192
     environment:
     # Passa al router solo le variabili necessarie. Le credenziali SSH
     # restano nel terminale. Pi-hole richiede la password per le statistiche.
@@ -31,6 +35,12 @@ services:
     - CONFIG_FILES=/etc/hostapd/hostapd_46w.conf /etc/hostapd/hostapd_56w.conf
     - AP_INTERFACE1=wlan0
     - AP_INTERFACE2=wlan1
+
+    # Solo dopo aver stabilizzato i nomi delle radio. Vuoto = riserva spenta.
+    # Only after pinning the radio names. Leave empty to disable standby.
+    - WIFI_STANDBY=${WIFI_STANDBY:-}
+    - WIFI_STANDBY_CHANNEL=${WIFI_STANDBY_CHANNEL:-6}
+
     - INTERNET=eth0
     - SSID1=${SSID1:?Set in .env}
     - SSID2=${SSID2:?Set in .env}
@@ -62,6 +72,10 @@ services:
     - ./config/hostapd/6w.deny:/etc/hostapd/6w.deny
     - ./config/hostapd/hostapd_46w.conf.template:/etc/hostapd/hostapd_46w.conf.template
     - ./config/hostapd/hostapd_56w.conf.template:/etc/hostapd/hostapd_56w.conf.template
+
+    # Broadcom di emergenza. Solo standby.sh, fuori da CONFIG_FILES.
+    # Emergency Broadcom. Only standby.sh reads this template.
+    - ./config/hostapd/hostapd_emergency.conf.template:/etc/hostapd/hostapd_emergency.conf.template:ro
     - ./config/iptables/iptables-rules.sh:/bin/iptables-rules.sh
     - ./config/dhcp/dnsmasq.conf:/etc/dnsmasq.conf
     - ./config/start-scripts/dnsmasq_start.sh:/bin/dnsmasq_start.sh
@@ -105,6 +119,10 @@ services:
     - SYS_TIME
     - SYS_NICE
     restart: always
+
+    # Priorità CPU relativa durante build e aggiornamenti. Nessun tetto ai core.
+    # Relative CPU priority under contention. No hard CPU quota.
+    cpu_shares: 8192
     depends_on:
       pi-dock-wifi:
         condition: service_healthy

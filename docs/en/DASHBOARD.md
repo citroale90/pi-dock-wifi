@@ -1,6 +1,6 @@
 [← README](../../README.en.md) · [Setup](GUIDE.md) · [Watchdog](WATCHDOG.md) · [Italiano](../it/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.7.0
+# Dashboard · Pi-Dock-Wifi 1.8.0
 
 The screenshots use two simulated radios and seven example clients. Network addresses, names and measurements are synthetic. Open the images for a closer look.
 
@@ -90,6 +90,12 @@ If Compose is silent, compare with `podman logs --tail=80 pi-dock-wifi` and run 
 To reproduce the images on a development machine with Node.js, Playwright and Chrome, run `node tests/screenshots.cjs ./preview`. The test intercepts browser requests, loads local public assets and supplies only simulated data. Without an argument it updates `docs/assets` directly.
 
 ## Network diagnostics
+
+The dashboard omits **CPU wait** when the kernel does not expose `/proc/pressure/cpu`. CPU weight remains visible when the cgroup provides it. **Standby Wi-Fi** appears only when the supervisor reports standby data.
+
+**Hourly Wi-Fi quality** groups existing samples by hour, interface and frequency. The last 24 calendar hours including the current hour show median airtime use, local response time and client count. A warning needs at least three valid airtime readings and a median of 75% or more. Missing hours remain empty. **CPU wait** shows 60-second CPU pressure. The cgroup weight appears when available.
+
+This view also reports [standby Wi-Fi](STANDBY.md), Ethernet, LAN, DNS and WAN indications. Configure Pi Modem to compare its probes, signal and latency. Expired readings are excluded. Diagnostic hints never trigger a restart or reconnection.
 
 Open **Resources → Network diagnostics**. Every 60 seconds the existing supervisor reads the Wi-Fi watchdog and checks the bridge, DHCP socket, local DNS, Pi-hole when detected, the default route and the gateway. The DHCP check looks for the dnsmasq listener without requesting a lease. The default DNS check resolves `localhost.`. Set `lookup` to include upstream resolution. A dash means unavailable, stale or disabled. A gateway can ignore ICMP.
 

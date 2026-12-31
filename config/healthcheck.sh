@@ -274,7 +274,14 @@ check_dnsmasq() {
 PROBLEMS=()
 
 check_bridge   || PROBLEMS+=("bridge")
-check_hostapd  || PROBLEMS+=("hostapd")
+# Con la riserva verificata restano obbligatori bridge, DHCP e rotte LAN.
+# Only a live, owned standby BSS can cover the AP check. Check the LAN as usual.
+if ! check_hostapd; then
+    if [[ -z "${WIFI_STANDBY:-}" ]] ||
+       ! timeout 5 bash /opt/pi-dock-wifi/wifi/standby.sh check; then
+        PROBLEMS+=("hostapd")
+    fi
+fi
 check_dnsmasq  || PROBLEMS+=("dnsmasq")
 # Verifica soltanto la configurazione locale prevista, senza ping al NAS/modem.
 # Traduzione / Translation: Verify the expected local configuration only, without pinging NAS or modem

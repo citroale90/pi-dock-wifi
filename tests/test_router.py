@@ -17,6 +17,54 @@ import storage
 import install
 
 
+class CombinedDiagnostics(unittest.TestCase):
+    def test_hourly_keeps_channels_and_missing_data_separate(self):
+        now = 48*3600+40
+        point = dict(freq=2412, at=now, count=2, busy=82, latency=3)
+        history = [point, dict(point, at=now-20), dict(point, at=now-30, busy=40),
+                   dict(point, at=now-3600), dict(point, freq=2437, busy=None),
+                   dict(point, at=now-86400), dict(point, at=now+1)]
+        other, current, previous = diag.hourly({"ap": history}, now)
+        self.assertIsNone(other["busy"])
+        self.assertEqual(current["busy"], 82)
+        self.assertEqual(current["valid"], 3)
+        self.assertTrue(current["crowded"])
+        self.assertFalse(previous["crowded"])
+        self.assertFalse(diag.hourly({}, now))
+
+    def test_anonymous_modem_report_expires(self):
+        obj = dict(schema="pi-link/1", at=1000, online=True, ipv4=False, snr=8,
+                   rtt=-8, idle=True, secret="private", quality="unexpected")
+        self.assertEqual(diag.link_report(obj, 1045),
+                         dict(at=1000, online=True, ipv4=False, snr=8))
+        for now in (980,1046):
+            self.assertIsNone(diag.link_report(obj, now))
+        self.assertIsNone(diag.link_report(dict(obj, schema="other"), 1000))
+
+    def test_causes_do_not_blame_the_modem_for_local_failures(self):
+        local = dict(bridge=False, dns=False, internet=False)
+        self.assertEqual(diag.causes(local, False, {"online":False}, {}),
+                         ["ethernet", "bridge", "dns"])
+        for link, label in (({}, "probes"), ({"ipv4":False}, "mobile"),
+                            ({"online":False}, "upstream"), ({"online":True}, "path"),
+                            ({"quality":"degraded"}, "slow")):
+            self.assertEqual(diag.causes({"internet":False}, True, link, {}), [label])
+        self.assertEqual(diag.causes({}, True, {}, {"ap":{"phase":"BLOCKED"}}), ["wifi"])
+
+    def test_standby_is_opt_in_and_never_queued_twice(self):
+        monitor = diag.Monitor.__new__(diag.Monitor)
+        monitor.standby_due, monitor.standby = 0, None
+        with patch.dict(os.environ, {"WIFI_STANDBY":""}), patch.object(diag.subprocess,"Popen") as start:
+            monitor.poll_standby(120)
+            start.assert_not_called()
+            os.environ["WIFI_STANDBY"]="wlan-safe"
+            start.return_value.poll.return_value=None
+            for t in (121,122,140):
+                monitor.poll_standby(t)
+            start.assert_called_once()
+            self.assertEqual(start.call_args.args[0][0], "/bin/bash")
+
+
 class SafeMode(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()

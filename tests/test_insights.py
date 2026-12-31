@@ -320,6 +320,37 @@ class Local(unittest.TestCase):
             install.enrich("unexpected")
 
     @unittest.skipUnless(shutil.which("jq"), "jq unavailable on minimal VM")
+    def test_only_live_standby_can_cover_absent_normal_ports(self):
+        source = install.enrich((ROOT / "i18n/en/cgi-bin/stats.sh").read_text())
+        block = source[source.index("wifi='{}'"):source.index("read -r uptime")]
+        block = block.replace("/run/pi-dock-wifi/wifi", ".").replace("-S ", "-f ")
+        block = block.replace("/etc/hostapd/", "./")
+        probe = r'''
+AP_INTERFACE1=main24 AP_INTERFACE2=main5 IDENTITIES_JSON='[]'
+get_bytes(){ echo 0; }
+get_wifi_temp(){ echo null; }
+iw(){
+    [[ $2 == wlan-safe ]] || return 1
+    [[ $3 == info ]] && { echo 'channel 6 (2437 MHz)'; return 0; }
+    printf 'Station 02:00:00:00:01:02\n  signal: -41 dBm\n'
+}
+'''
+        with tempfile.TemporaryDirectory() as temp:
+            p = Path(temp)
+            (p / "standby-ctrl").mkdir()
+            (p / "standby-ctrl/wlan-safe").touch()
+            (p / "standby.owner").write_text("wlan-safe 4 home\n")
+            for phase, age in (("ready",0), ("active",90), ("active",0), ("draining",0)):
+                (p / "standby.json").write_text(json.dumps(dict(phase=phase,at=int(time.time())-age)))
+                proc = subprocess.run(["bash"], cwd=p, input=probe+block+'\necho "$clients"\n',
+                                      text=True, capture_output=True)
+                if phase == "ready" or age:
+                    self.assertNotEqual(proc.returncode, 0)
+                else:
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    self.assertEqual(json.loads(proc.stdout)["wlan-safe"][0]["rssi"], -41)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq unavailable on minimal VM")
     def test_awk_and_jq_no_real_devices(self):
         src = install.enrich((ROOT / "i18n/en/cgi-bin/stats.sh").read_text())
         block = src[src.index("    records=$(printf") : src.index("    count=$(printf")]
