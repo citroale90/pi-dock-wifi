@@ -9,6 +9,8 @@ Pi-Dock-Wifi · bash start_system.sh [opzione / option]
   bash start_system.sh
     Configurazione completa. Può interrompere la rete e riavviare il Raspberry.
     Full setup. May interrupt networking and reboot the Raspberry Pi.
+    Allinea la priorità CPU di rete e DNS ai valori Compose.
+    Apply Compose CPU weights to the running network and DNS services.
     Senza regole .link resta il profilo a due radio.
     Without .link rules the two-radio profile stays in place.
     Con le tre regole .link e Compose su wlan0/wlan1, prepara wlan3 e psi=1.
@@ -317,6 +319,7 @@ pdw_load_language "$PROJECT_DIR/.env" || return 1 2>/dev/null || exit 1
 # ------------------------------------------------------
 ensure_packages() {
     local REQUIRED_PKGS=(
+        jq               # Lettura dei pesi CPU / Read CPU shares from Compose
         sshpass          # SSH con password (avahi reflector, watchdog) | IT/EN: SSH with password, original Avahi/watchdog dependency note
         nvme-cli         # nvme connect/disconnect | IT/EN: Connessione e disconnessione NVMe
         netcat-openbsd   # nc (test porte) | IT/EN: nc for port checks
@@ -426,6 +429,46 @@ ensure_overclock_settings() {
         fi
     done
 }
+
+# ── Priorità CPU della rete / Network CPU priority ───────────────────
+# Compose gestisce nuove installazioni e ricreazioni. Per i servizi già
+# attivi riallinea il solo peso se diverso, senza riavviare la rete.
+# Compose handles new containers. Reconcile only the running project's
+# CPU shares. Never print the resolved environment or set a CPU quota.
+ensure_network_cpu() (
+    set -o pipefail
+    cd "$PROJECT_DIR" || return 1
+    local engine=${CONTAINER_ENGINE:-} settings service shares id current
+
+    [[ -f .env && -f docker-compose.yml ]] || return 0
+    if [[ -z $engine ]]; then
+        engine=$(numbered_engine) || return 1
+    fi
+    [[ $engine == docker || $engine == podman ]] || return 1
+    export PODMAN_COMPOSE_WARNING_LOGS=false
+    settings=$("$engine" compose config --format json | jq -r '
+        .services | to_entries[] | select(.key == "pi-dock-wifi" or .key == "pihole")
+        | select(.value.cpu_shares != null) | [.key, .value.cpu_shares] | @tsv') || return 1
+
+    while read -r service shares; do
+        [[ -n $service ]] || continue
+        [[ $shares =~ ^[0-9]{1,6}$ ]] && (( shares >= 2 && shares <= 262144 )) || return 1
+        id=$("$engine" compose ps -q "$service") || return 1
+        [[ -n $id ]] || continue
+        [[ $id =~ ^[0-9a-f]{12,64}$ ]] || return 1
+
+        # Prima di aggiornare controlla anche la cartella del progetto.
+        # Check the owner directory before updating the container by ID.
+        current=$("$engine" inspect "$id" | jq -er --arg dir "$PWD" --arg name "$service" '
+            .[0] | select(.State.Running and
+                .Config.Labels["com.docker.compose.project.working_dir"] == $dir and
+                .Config.Labels["com.docker.compose.service"] == $name) | .HostConfig.CpuShares') || return 1
+        [[ $current != "$shares" ]] || continue
+        "$engine" update --cpu-shares "$shares" "$id" >/dev/null || return 1
+        [[ $("$engine" inspect -f '{{.HostConfig.CpuShares}}' "$id") == "$shares" ]] || return 1
+        printf '[OK] %s CPU shares = %s\n' "$service" "$shares"
+    done <<< "$settings"
+)
 
 # ------------------------------------------------------
 # IRQ affinity + threaded NAPI (pi-router)
@@ -659,6 +702,7 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     create_persistent_net_names_rule
     ensure_add_necessary_overlay || exit 1
     ensure_overclock_settings
+    ensure_network_cpu || echo "[WARN] Verificare i pesi CPU / Check Compose CPU shares" >&2
     ensure_irq_affinity
     unblock_wifi
     disable_network_services

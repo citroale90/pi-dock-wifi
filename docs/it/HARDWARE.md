@@ -79,7 +79,9 @@ Il Raspberry Pi 5 espone una singola lane PCIe. Il B14 suddivide la connettivit�
 
 ## Sistema e kernel osservati
 
-Il riferimento operativo è Debian 13 Trixie ARM64, con kernel custom `6.18.60wifi+`. Il repository include la sua configurazione completa in [hardware/kernel/config.reference](../../hardware/kernel/config.reference). Serve un kernel host che riconosca entrambi gli adattatori e consenta AP/bridge; Docker non fornisce i driver del kernel.
+**[Kernel RT `6.18.68wifi-rt2`](../../hardware/kernel/README.md#italiano)** · [Sorgenti completi, immagine e moduli](https://github.com/citroale90/pi-dock-wifi/releases/tag/kernel-6.18.68wifi-rt2) per Raspberry Pi 5.
+
+Il sistema usa Debian 13 Trixie ARM64. Il kernel host deve gestire entrambe le radio in modalità AP e bridge. Le tabelle successive documentano la precedente [configurazione di riferimento](../../hardware/kernel/config.reference) `6.18.60wifi+`.
 
 ### Configurazione del kernel inclusa
 
@@ -87,7 +89,7 @@ Il file è una copia integrale del `.config` di riferimento: **9.870 righe**, co
 
 | Riferimento | Valore verificato |
 |---|---|
-| Kernel in esecuzione | `6.18.60wifi+` |
+| Kernel precedente | `6.18.60wifi+` |
 | Sorgenti | [raspberrypi/linux](https://github.com/raspberrypi/linux), ramo `rpi-6.18.y` |
 | Commit dei sorgenti | [`a4985478de14`](https://github.com/raspberrypi/linux/commit/a4985478de14b3a83c8e04fed68377c1bdae735d) |
 | File tracciati dei sorgenti | Nessuna modifica locale rilevata rispetto al commit |
@@ -125,7 +127,7 @@ La **[guida completa di compilazione e installazione](KERNEL.md)** copre sorgent
 
 Controllare la release risultante e le differenze introdotte da `olddefconfig` prima di compilare. Il file contiene anche una `CONFIG_CMDLINE` di fallback con `root=/dev/mmcblk0p2`; la riga effettiva arriva dal bootloader. Verificare la riga di boot e il disco root del proprio sistema.
 
-La configurazione non sostituisce [config.txt](../../hardware/boot/config.reference.txt), che seleziona l’immagine al boot. Il binario, i moduli e il firmware non sono distribuiti; una nuova compilazione e il suo avvio non sono stati collaudati durante l’esportazione. Riferimenti: [compilazione Raspberry Pi](https://www.raspberrypi.com/documentation/computers/linux_kernel.html) e [Kconfig](https://docs.kernel.org/kbuild/kconfig.html).
+La configurazione non sostituisce [config.txt](../../hardware/boot/config.reference.txt), che seleziona l’immagine al boot. Per la sola versione precedente i binari non sono inclusi. Una nuova compilazione e il suo avvio non sono stati collaudati durante l’esportazione. Riferimenti: [compilazione Raspberry Pi](https://www.raspberrypi.com/documentation/computers/linux_kernel.html) e [Kconfig](https://docs.kernel.org/kbuild/kconfig.html).
 
 Comandi di verifica:
 

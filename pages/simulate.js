@@ -194,7 +194,7 @@
     const probes=Number(local.config.interval)>0 && local.config.probes ? local.config.probes.split(',').length : 0;
     local.diagnostics={at:now(),wan:{total:probes,replies:probes},checks:{wifi:true,bridge:true,dhcp:true,dns:true,pihole:true,route:true,gateway:true,
       lookup:local.config.lookup?true:null,modem:local.config.modem?true:null,internet:probes?true:null,secondary:null},conntrack:11,rate:42.7,latency:probes?24:null,extra:probes?3:null,gateway_ms:0.6,
-      link:{at:now(),snr:9,rtt:28,idle:24,quality:'normal',online:true},cpu_wait:0.4,
+      link:{at:now(),snr:9,rtt:28,idle:24,quality:'normal',online:true},cpu_wait:12.8,router_cpu_wait:0.4,weight:313,
       hourly:Array.from({length:48},(_,i)=>({at:(Math.floor(now()/3600)-Math.floor(i/2))*3600,
         iface:'wlan'+(i%2),freq:i%2?5180:2437,busy:i%2?14+i%9:i===6?81:47+i%11,
         crowded:i===6,count:i%2?5:12,latency:i%2?1.8:4.1,samples:12})),
@@ -202,7 +202,7 @@
     local.diagnostics.checks.ethernet=true;
     local.standby={at:now(),phase:standby,iface:'wlan3',channel:6,
       clients:standby==='active'?3:standby==='draining'?1:null};
-    if(standby==='unavailable')local.diagnostics.cpu_wait=null;
+    if(standby==='unavailable')local.diagnostics.cpu_wait=local.diagnostics.router_cpu_wait=null;
     if(standby==='active'){
       local.diagnostics.checks.wifi=false;
       local.diagnostics.issues=['wifi'];

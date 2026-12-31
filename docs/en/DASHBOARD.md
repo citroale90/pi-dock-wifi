@@ -91,7 +91,9 @@ To reproduce the images on a development machine with Node.js, Playwright and Ch
 
 ## Network diagnostics
 
-**CPU wait (PSI)** shows the 60-second average when the kernel exposes `/proc/pressure/cpu`. CPU weight remains visible when the cgroup provides it. **Standby Wi-Fi** shows the interface, state, configured channel and client count when available. It reports **Unavailable** after 35 seconds without fresh data.
+**CPU wait (PSI)** shows two 60-second averages. The host value covers the whole machine, while the Pi-Dock-Wifi value covers tasks in its own group. Missing kernel metrics are omitted. The corresponding metrics are `pdw_cpu_wait` and `pdw_router_cpu_wait`. CPU weight determines relative priority under contention.
+
+In `docker-compose.yml`, the Pi-Dock-Wifi `cpu_shares` entry sets the priority for both the access point and Pi-hole. With a custom Compose file, set `cpu_shares: 8192` on both services. Check `docker compose config` and, on cgroup v2 with private namespaces, read `/sys/fs/cgroup/cpu.weight` inside each container. The converted value depends on the runtime. No cores are reserved and CPU use remains uncapped. Full setup with `bash start_system.sh` also applies the weights to running services in this project without recreating them. The Wi-Fi check stays read-only.
 
 In the [demo](https://citroale90.github.io/pi-dock-wifi/), open **Resources → Network diagnostics**. Use the selector to try the state before reboot, normal operation, loss of both main radios and gradual return. The simulation affects only this panel.
 

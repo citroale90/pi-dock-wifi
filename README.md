@@ -141,7 +141,9 @@ Nella dashboard e nella pagina di accesso, apri **IT / EN** accanto al tema e sc
 
 Pi 5 da 8 GB · **scheda di alimentazione 52Pi P01 / EP-0225** · B14 / ASM1184e · **2× Waveshare MiniPCIe HAT+** · 2× MT7915E · **hub HAT USB 3.2 Gen1 a quattro porte, alimentazione USB-C 5 V** · adattatore N02 e SSD USB-NVMe.
 
-La [distinta completa](docs/it/HARDWARE.md) comprende collegamenti, impostazioni di boot e modelli 3D. Sono inclusi il **[`.config` del kernel di riferimento](hardware/kernel/config.reference)** e il **[`config.txt` del boot](hardware/boot/config.reference.txt)**, con una **[guida di compilazione e installazione](docs/it/KERNEL.md)**. Il binario del kernel non è distribuito con il progetto.
+**[Kernel RT `6.18.68wifi-rt2`](hardware/kernel/README.md#italiano)** · [Sorgenti completi, immagine e moduli](https://github.com/citroale90/pi-dock-wifi/releases/tag/kernel-6.18.68wifi-rt2) per Raspberry Pi 5.
+
+La [guida hardware](docs/it/HARDWARE.md) descrive i collegamenti e i modelli 3D. Per la versione precedente `6.18.60wifi+` restano disponibili [configurazione](hardware/kernel/config.reference), [esempio di boot](hardware/boot/config.reference.txt) e [procedura di compilazione](docs/it/KERNEL.md).
 
 ## Manutenzione e licenza
 

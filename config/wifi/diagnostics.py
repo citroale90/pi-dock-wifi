@@ -222,9 +222,14 @@ def hourly(series, now):
     return result[:128]
 
 
-def pressure():
-    line = Path("/proc/pressure/cpu").read_text().splitlines()[0]
-    return round(float(dict(x.split("=") for x in line.split()[1:])["avg60"]), 1)
+def pressure(path="/proc/pressure/cpu"):
+    # PSI "some" measures time with at least one runnable task waiting.
+    # Host and container measure different groups. Never substitute one for the other.
+    for line in Path(path).read_text().splitlines():
+        if line.startswith("some "):
+            value = float(dict(x.split("=") for x in line.split()[1:])["avg60"])
+            return round(value, 2) if 0 <= value <= 100 else None
+    return None
 
 
 def causes(checks, carrier, link, radios):
@@ -372,6 +377,7 @@ def sample(store, c, prior):
         slow=slow,
         hourly=maybe(hourly, live.get("series", {}), now) or [],
         cpu_wait=maybe(pressure),
+        router_cpu_wait=maybe(pressure, "/sys/fs/cgroup/cpu.pressure"),
         weight=maybe(lambda: int(Path("/sys/fs/cgroup/cpu.weight").read_text())),
         latency=latency,
         gateway_ms=rtt,
@@ -390,7 +396,7 @@ def metrics(d):
     for k, v in d.get("checks", {}).items():
         if type(v) is bool and re.fullmatch("[a-z_]+", k):
             yield 'pdw_check{check="' + k + '"} ' + str(int(v))
-    for k in ("conntrack", "latency", "gateway_ms", "rate", "extra", "cpu_wait", "weight"):
+    for k in ("conntrack", "latency", "gateway_ms", "rate", "extra", "cpu_wait", "router_cpu_wait", "weight"):
         if type(d.get(k)) in (int, float):
             yield f"pdw_{k} {d[k]}"
 

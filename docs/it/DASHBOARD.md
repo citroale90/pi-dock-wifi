@@ -91,7 +91,9 @@ Per riprodurre le immagini su un computer di sviluppo con Node.js, Playwright e 
 
 ## Diagnostica di rete
 
-**Attesa CPU (PSI)** mostra la media su 60 secondi quando il kernel espone `/proc/pressure/cpu`. Il peso relativo del container resta visibile quando il cgroup lo espone. **Wi-Fi di riserva** mostra interfaccia, stato, canale configurato e, quando disponibile, numero di client. Dopo 35 secondi senza dati aggiornati indica **Non disponibile**.
+**Attesa CPU (PSI)** mostra due medie su 60 secondi. Il sistema misura l’attesa sull’intero host, Pi-Dock-Wifi quella dei processi nel suo gruppo. Il pannello omette le misure che il kernel non espone. Le metriche corrispondenti sono `pdw_cpu_wait` e `pdw_router_cpu_wait`. Il peso CPU è un valore relativo e si applica quando più gruppi competono per il processore.
+
+In `docker-compose.yml` la voce `cpu_shares` di Pi-Dock-Wifi definisce una sola volta la priorità di rete e Pi-hole. Chi mantiene un Compose autonomo può assegnare `cpu_shares: 8192` a entrambi i servizi. Controlla il risultato con `docker compose config` e, su cgroup v2 con namespace privato, leggi `/sys/fs/cgroup/cpu.weight` nei due container. Il valore convertito dipende dal runtime. La priorità non impone un tetto e non riserva core. La configurazione completa con `bash start_system.sh` riallinea i pesi dei servizi già attivi senza ricrearli. La sola verifica Wi-Fi resta in lettura.
 
 Nella [demo](https://citroale90.github.io/pi-dock-wifi/) apri **Risorse → Diagnostica di rete**. Nel selettore prova il profilo prima del riavvio, le radio principali attive, il guasto di entrambe e il rientro graduale. La simulazione riguarda solo questo pannello.
 

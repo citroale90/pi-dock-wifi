@@ -69,6 +69,8 @@ async function main() {
           await page.selectOption('#demoStandby',phase);
           await findings.getByText(label).waitFor();
           assert.equal((await panel.innerText()).includes('(PSI) 0.4%'),phase!=='unavailable');
+          assert.equal((await panel.innerText()).includes('(PSI) 12.8%'),phase!=='unavailable');
+          assert.match(await panel.innerText(),/CPU weight 313|Peso CPU 313/);
           assert.equal(await findings.locator('strong').count(),phase==='active'?1:0);
         }
         for(const width of [320,390,768,1280]){

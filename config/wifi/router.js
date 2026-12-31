@@ -140,7 +140,8 @@ window.addEventListener('DOMContentLoaded',()=>{
     const parts=[];
     if(!old && !disabled.internet && d.wan?.total>0 && checks.internet!=null)
       parts.push(t('Sonde WAN ','WAN probes ')+d.wan.replies+'/'+d.wan.total);
-    if(Number.isFinite(d.cpu_wait))parts.push(t('Attesa CPU (PSI) ','CPU wait (PSI) ')+d.cpu_wait+'%');
+    if(Number.isFinite(d.cpu_wait))parts.push(t('Attesa CPU sistema (PSI) ','Host CPU wait (PSI) ')+d.cpu_wait+'%');
+    if(Number.isFinite(d.router_cpu_wait))parts.push(t('Attesa CPU Pi-Dock-Wifi (PSI) ','Pi-Dock-Wifi CPU wait (PSI) ')+d.router_cpu_wait+'%');
     if(Number.isFinite(d.weight))parts.push(t('Peso CPU ','CPU weight ')+d.weight);
     for(const [k,name,unit] of [['conntrack','Conntrack','%'],['gateway_ms','Gateway',' ms'],['latency','WAN',' ms'],['extra',t('Δ sotto carico','Loaded Δ'),' ms'],['rate','WAN',' Mbps']]){
       if(Number.isFinite(d[k]))parts.push(name+' '+d[k]+unit);

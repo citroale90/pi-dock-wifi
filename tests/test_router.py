@@ -16,6 +16,21 @@ import storage
 
 
 class CombinedDiagnostics(unittest.TestCase):
+    def test_cpu_pressure_keeps_the_two_scopes_separate(self):
+        with TemporaryDirectory() as home:
+            src = Path(home) / "cpu.pressure"
+            self.assertIsNone(diag.maybe(diag.pressure, src))
+            for invalid in ("", "full avg60=2", "some avg10=1", "some avg60=-1",
+                            "some avg60=101", "some avg60=nan", "some avg60=invalid"):
+                src.write_text(invalid)
+                self.assertIsNone(diag.maybe(diag.pressure, src))
+            src.write_text("full avg60=2\nsome avg10=0.25 avg60=0.04 avg300=1 total=1350")
+            self.assertEqual(diag.pressure(src), 0.04)
+        values = list(diag.metrics(dict(cpu_wait=None, router_cpu_wait=0, weight=313)))
+        self.assertIn("pdw_router_cpu_wait 0", values)
+        self.assertNotIn("pdw_cpu_wait", " ".join(values))
+        self.assertIn("pdw_weight 313", values)
+
     def test_hourly_keeps_channels_and_missing_data_separate(self):
         now = 48*3600+40
         point = dict(freq=2412, at=now, count=2, busy=82, latency=3)

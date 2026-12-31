@@ -76,7 +76,9 @@ The B14 shares the Pi’s single exposed PCIe lane; it does not create four inde
 
 ## Host and kernel
 
-The reference host runs Debian 13 Trixie ARM64 and custom kernel `6.18.60wifi+`. Its full configuration is included in [hardware/kernel/config.reference](../../hardware/kernel/config.reference). The host kernel must recognize both cards and support AP/bridge operation; Docker does not provide kernel drivers.
+**[RT kernel `6.18.68wifi-rt2`](../../hardware/kernel/README.md#english)** · [Full source, image and modules](https://github.com/citroale90/pi-dock-wifi/releases/tag/kernel-6.18.68wifi-rt2) for Raspberry Pi 5.
+
+The host runs Debian 13 Trixie ARM64. Its kernel must handle both radios in AP and bridge mode. The tables below document the previous [reference configuration](../../hardware/kernel/config.reference) `6.18.60wifi+`.
 
 ### Included kernel configuration
 
@@ -84,7 +86,7 @@ The file is a complete reference `.config`: **9,870 lines**, including disabled 
 
 | Reference | Verified value |
 |---|---|
-| Running kernel | `6.18.60wifi+` |
+| Previous kernel | `6.18.60wifi+` |
 | Sources | [raspberrypi/linux](https://github.com/raspberrypi/linux), branch `rpi-6.18.y` |
 | Source commit | [`a4985478de14`](https://github.com/raspberrypi/linux/commit/a4985478de14b3a83c8e04fed68377c1bdae735d) |
 | Tracked source files | No local modifications relative to that commit |
@@ -122,7 +124,7 @@ The **[complete build and installation guide](KERNEL.md)** covers pinned sources
 
 Check the resulting release and any changes made by `olddefconfig` before building. The file also contains a fallback `CONFIG_CMDLINE` with `root=/dev/mmcblk0p2`; the effective command line comes from the bootloader. Check your system's boot command line and root disk.
 
-This configuration is separate from [config.txt](../../hardware/boot/config.reference.txt), which selects the boot image. Kernel binaries, modules and firmware are not bundled; a fresh kernel build and boot were not tested during export. References: [Raspberry Pi kernel build guide](https://www.raspberrypi.com/documentation/computers/linux_kernel.html) and [Kconfig](https://docs.kernel.org/kbuild/kconfig.html).
+This configuration is separate from [config.txt](../../hardware/boot/config.reference.txt), which selects the boot image. Binaries for this previous release are excluded. A fresh kernel build and boot were not tested during export. References: [Raspberry Pi kernel build guide](https://www.raspberrypi.com/documentation/computers/linux_kernel.html) and [Kconfig](https://docs.kernel.org/kbuild/kconfig.html).
 
 Check `uname -r`, `lspci -nnk`, `lsusb`, `iw dev`, `iw list`, `ip -br link`, `findmnt /` and `vcgencmd get_throttled`. Radios must support AP mode and the required interface combinations. DFS channels can require a CAC delay.
 

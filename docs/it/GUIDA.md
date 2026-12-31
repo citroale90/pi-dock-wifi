@@ -19,7 +19,9 @@ Per un router già configurato usa [aggiornamento e rollback](WATCHDOG.md#aggior
 | Accesso di recupero | Console o collegamento locale disponibile |
 | Porte libere | Controllare i listener con `ss -lntup` |
 
-Il riferimento hardware è descritto nella [distinta](HARDWARE.md). La [configurazione del kernel](HARDWARE.md#configurazione-del-kernel-inclusa) è inclusa; per preparare e installare il binario seguire la **[guida kernel](KERNEL.md)** prima di avviare lo stack. Docker non sostituisce un driver radio mancante nell’host.
+**[Kernel RT `6.18.68wifi-rt2`](../../hardware/kernel/README.md#italiano)** · [Sorgenti completi, immagine e moduli](https://github.com/citroale90/pi-dock-wifi/releases/tag/kernel-6.18.68wifi-rt2) per Raspberry Pi 5.
+
+Controlla la [distinta](HARDWARE.md) e i driver delle radio sull’host prima di avviare i container. Per `6.18.60wifi+` segui la [guida precedente](KERNEL.md).
 
 > [!IMPORTANT]
 > I container condividono la rete host; il principale è privilegiato e modifica interfacce, bridge, firewall e resolver. La topologia originale ammette uplink→LAN e delega il filtro perimetrale al modem a monte. Non avviare lo stack in parallelo a un’altra copia sullo stesso host.
@@ -236,6 +238,7 @@ Consultazione tecnica per area. I file runtime sono già pronti; non serve una f
 | `i18n/en.json` | Catalogo italiano→inglese dei testi dell’interfaccia |
 | `i18n/en` | HTML e CGI inglesi generati dal Dockerfile originale |
 | `hardware/boot/config.reference.txt` | Riferimento boot tecnico, da leggere prima di adattarlo al proprio hardware |
+| `hardware/kernel/build.sh`, `config-rt`, `owner-rt.patch` | Compilazione del kernel RT, configurazione esatta e patch sulla coda di trasmissione |
 | `hardware/kernel/config.reference` | `.config` completo del kernel `6.18.60wifi+`, verificato rispetto al modulo installato; configurazione di compilazione distinta dal file di boot |
 | [`hardware/3d`](../../hardware/3d) | [Base Pi 5, piastra Wi-Fi a otto antenne e copertura USB](HARDWARE.md#modelli-3d) in STL e OpenSCAD |
 | `config/i18n.sh` | Testi dei log italiani/inglesi e selezione sicura della lingua; nessun processo esterno per riga |

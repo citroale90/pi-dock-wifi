@@ -1,0 +1,48 @@
+diff --git a/net/core/dev.c b/net/core/dev.c
+index bee6cadf5e22..3612ee05f865 100644
+--- a/net/core/dev.c
++++ b/net/core/dev.c
+@@ -4218,6 +4218,25 @@ static int dev_qdisc_enqueue(struct sk_buff *skb, struct Qdisc *q,
+ 	return rc;
+ }
+ 
++/*
++ * An RT softirq or IRQ thread can preempt an enqueue on the same CPU.
++ * Match the actual task, so unrelated senders wait on the existing
++ * busylock instead of being mistaken for recursive enqueue. Use the
++ * global thread ID, not the process group or namespace-local ID.
++ * Idle tasks share PID 0. Keep their per-CPU identities disjoint from
++ * positive thread IDs and the -1 sentinel used for an unowned qdisc.
++ */
++static inline int qdisc_enqueue_owner_id(void)
++{
++#ifdef CONFIG_PREEMPT_RT
++	int tid = task_pid_nr(current);
++
++	return tid ? tid : -2 - (int)smp_processor_id();
++#else
++	return smp_processor_id();
++#endif
++}
++
+ static inline int __dev_xmit_skb(struct sk_buff *skb, struct Qdisc *q,
+ 				 struct net_device *dev,
+ 				 struct netdev_queue *txq)
+@@ -4264,7 +4283,7 @@ static inline int __dev_xmit_skb(struct sk_buff *skb, struct Qdisc *q,
+ 		return rc;
+ 	}
+ 
+-	if (unlikely(READ_ONCE(q->owner) == smp_processor_id())) {
++	if (unlikely(READ_ONCE(q->owner) == qdisc_enqueue_owner_id())) {
+ 		kfree_skb_reason(skb, SKB_DROP_REASON_TC_RECLASSIFY_LOOP);
+ 		return NET_XMIT_DROP;
+ 	}
+@@ -4307,7 +4326,7 @@ static inline int __dev_xmit_skb(struct sk_buff *skb, struct Qdisc *q,
+ 		qdisc_run_end(q);
+ 		rc = NET_XMIT_SUCCESS;
+ 	} else {
+-		WRITE_ONCE(q->owner, smp_processor_id());
++		WRITE_ONCE(q->owner, qdisc_enqueue_owner_id());
+ 		rc = dev_qdisc_enqueue(skb, q, &to_free, txq);
+ 		WRITE_ONCE(q->owner, -1);
+ 		if (qdisc_run_begin(q)) {

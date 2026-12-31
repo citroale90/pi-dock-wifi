@@ -239,3 +239,32 @@ printf '    - AP_INTERFACE1=wlan-p24\n    - AP_INTERFACE2=wlan-p5\n' > "$tmp/doc
 blocked
 reject
 echo 'PASS automatic numbered setup, both engines, explicit selection and repeat runs'
+
+# Run just the reconciliation function against a fake runtime.
+# Prova solo la priorità CPU. Il motore simulato non contatta l'host.
+(
+    PROJECT_DIR=$tmp
+    CONTAINER_ENGINE=podman
+    touch "$tmp/.env"
+    echo 100 > "$tmp/shares"
+    source <(sed -n '/^ensure_network_cpu() (/ ,/^)/p' "$source_file")
+    podman() {
+        case "$1 $2" in
+            "compose config") echo '{"services":{"pihole":{"cpu_shares":8192},"ttyd":{"cpu_shares":42}}}' ;;
+            "compose ps") [[ $4 == pihole ]] && echo abcdef123456 ;;
+            "inspect abcdef123456")
+                printf '[{"State":{"Running":true},"HostConfig":{"CpuShares":%s},"Config":{"Labels":{"com.docker.compose.project.working_dir":"%s","com.docker.compose.service":"pihole"}}}]' \
+                    "$(cat shares)" "${owner:-$PWD}" ;;
+            "update --cpu-shares") [[ $4 == abcdef123456 ]] || return 1
+                echo "$3" > shares; echo "$3" >> applied ;;
+            "inspect -f") cat shares ;;
+            *) return 1 ;;
+        esac
+    }
+    if owner=/other ensure_network_cpu; then exit 1; fi
+    [[ ! -e $tmp/applied ]]
+    ensure_network_cpu
+    ensure_network_cpu
+    [[ $(cat "$tmp/applied") == 8192 ]]
+    echo 'PASS CPU priority, project ownership and idempotence'
+)

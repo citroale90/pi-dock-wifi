@@ -141,7 +141,9 @@ On the dashboard or sign-in page, open **IT / EN** next to the theme switch and 
 
 8 GB Pi 5 · **52Pi P01 / EP-0225 power board** · B14 / ASM1184e · **2× Waveshare MiniPCIe HAT+** · 2× MT7915E · **four-port USB 3.2 Gen1 HUB HAT with USB-C 5 V power input** · N02 adapter and USB-NVMe SSD.
 
-The [full hardware guide](docs/en/HARDWARE.md) covers connections, boot settings and 3D models. Both the **[reference kernel `.config`](hardware/kernel/config.reference)** and **[boot `config.txt`](hardware/boot/config.reference.txt)** are included, along with a **[build and installation guide](docs/en/KERNEL.md)**. The kernel binary is not distributed with this project.
+**[RT kernel `6.18.68wifi-rt2`](hardware/kernel/README.md#english)** · [Full source, image and modules](https://github.com/citroale90/pi-dock-wifi/releases/tag/kernel-6.18.68wifi-rt2) for Raspberry Pi 5.
+
+See the [hardware guide](docs/en/HARDWARE.md) for connections and 3D models. The [configuration](hardware/kernel/config.reference), [boot example](hardware/boot/config.reference.txt) and [build instructions](docs/en/KERNEL.md) for the previous `6.18.60wifi+` remain available.
 
 ## Maintenance and license
 

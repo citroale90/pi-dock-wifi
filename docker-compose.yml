@@ -16,9 +16,10 @@ services:
     container_name: pi-dock-wifi
     restart: always
 
-    # Priorità CPU relativa durante build e aggiornamenti. Nessun tetto ai core.
-    # Relative CPU priority under contention. No hard CPU quota.
-    cpu_shares: 8192
+    # Rete e DNS condividono la stessa priorità quando la CPU è contesa.
+    # Network and DNS share one relative priority, without a CPU cap.
+    cpu_shares: &network_cpu_shares 8192
+
     environment:
     # Passa al router solo le variabili necessarie. Le credenziali SSH
     # restano nel terminale. Pi-hole richiede la password per le statistiche.
@@ -130,9 +131,10 @@ services:
     - SYS_NICE
     restart: always
 
-    # Priorità CPU relativa durante build e aggiornamenti. Nessun tetto ai core.
-    # Relative CPU priority under contention. No hard CPU quota.
-    cpu_shares: 8192
+    # Stessa priorità della rete anche per Pi-hole.
+    # Give Pi-hole the same CPU priority as the access point.
+    cpu_shares: *network_cpu_shares
+
     depends_on:
       pi-dock-wifi:
         condition: service_healthy

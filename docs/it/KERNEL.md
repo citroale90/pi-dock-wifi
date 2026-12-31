@@ -2,7 +2,11 @@
 
 # Compilare e installare il kernel del router
 
-**Raspberry Pi 5 · Linux ARM64 · configurazione `6.18.60wifi+` inclusa nel progetto.**
+**[Kernel RT `6.18.68wifi-rt2`](../../hardware/kernel/README.md#italiano)** · [Sorgenti completi, immagine e moduli](https://github.com/citroale90/pi-dock-wifi/releases/tag/kernel-6.18.68wifi-rt2) per Raspberry Pi 5.
+
+## Procedura precedente per `6.18.60wifi+`
+
+Le istruzioni successive usano il vecchio suffisso e i vecchi nomi di avvio. Per la versione RT usa la guida collegata sopra.
 
 [Requisiti](#1-requisiti-e-ambito) · [Sorgenti](#3-scaricare-i-sorgenti-esatti) · [Configurazione](#4-applicare-la-configurazione) · [Compilazione](#5-compilare) · [Backup](#6-salvare-il-boot-funzionante) · [Installazione](#7-installare-i-moduli) · [Initramfs](#8-generare-linitramfs) · [Boot](#10-selezionare-il-kernel) · [Verifiche](#11-riavviare-e-verificare) · [Ripristino](#13-ripristinare-il-boot-precedente)
 
