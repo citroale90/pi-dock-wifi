@@ -73,8 +73,8 @@ arm_freq=2800
 gpu_freq=900
 
 dtoverlay=pcie-32bit-dma-pi5
-# Solo due radio. Con wlan-safe questa direttiva va commentata.
-# Two radios only. Comment out the next line when using wlan-safe.
+# Solo due radio. Per wlan3 o wlan-safe prepara prima le tre regole .link.
+# Two radios only. Prepare the three .link rules before enabling wlan3 or wlan-safe.
 dtoverlay=disable-wifi
 dtparam=pciex1_gen=3
 dtoverlay=dwc2,dr_mode=peripheral

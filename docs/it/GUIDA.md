@@ -103,7 +103,9 @@ L’esempio corrisponde a `SSH_HOST=127.0.0.1`, porta 22. Se la destinazione cam
 
 Leggere prima `start_system.sh` e [config.txt](HARDWARE.md#configurazione-del-boot). Lo script conserva le fasi locali dell’originale: pacchetti, nomi persistenti delle radio, overlay, frequenze mancanti, IRQ/NAPI, rfkill, NetworkManager e Avahi.
 
-Prima della configurazione completa, verifica il [profilo di avvio](RISERVA.md) con `bash start_system.sh --check-wifi`. Il controllo è in sola lettura. Il profilo standard a due radio presuppone che `dtoverlay=disable-wifi` sia già attivo. Per usare la Broadcom integrata, prepara prima i tre nomi stabili e allinea Compose. Lo script evita di aggiungere la direttiva che spegne il Wi-Fi.
+Con `bash start_system.sh --help` o `-h` leggi la guida senza privilegi. Per controllare il [profilo di avvio](RISERVA.md) in sola lettura usa `bash start_system.sh --check-wifi`. Il profilo standard a due radio presuppone che `dtoverlay=disable-wifi` sia già attivo.
+
+La configurazione completa si avvia **senza argomenti**. Per la [Broadcom su wlan3](RISERVA.md#nomi-delle-radio) prepara prima le tre regole degli slot e il servizio di avvio dei container. Con `wlan0` e `wlan1` in Compose lo script rileva il profilo numerato e prepara anche `psi=1`. Per rimandare il riavvio segui la procedura di [manutenzione](RISERVA.md#finestra-di-manutenzione).
 
 ```sh
 bash start_system.sh

@@ -25,8 +25,10 @@ window.addEventListener('DOMContentLoaded',()=>{
     if(ap.phase){
       const recent=now-ap.at>=-5&&now-ap.at<35;
       const label=recent&&phases[ap.phase]||phases.unavailable;
-      const count=recent&&Number.isInteger(ap.clients)?' · '+ap.clients+' client':'';
-      findings.append(el('div',null,t('Wi-Fi di riserva','Standby Wi-Fi')+' · '+label+count));
+      const line=[t('Wi-Fi di riserva','Standby Wi-Fi'),ap.iface,label];
+      if(recent&&Number.isInteger(ap.channel))line.push(t('Canale ','Channel ')+ap.channel);
+      if(recent&&Number.isInteger(ap.clients))line.push(ap.clients+t(' client',ap.clients===1?' client':' clients'));
+      findings.append(el('div',null,line.filter(Boolean).join(' · ')));
     }
     if(!old){
       const notes=(d.issues||[]).filter(k=>!['mobile','upstream','path','slow'].includes(k)||now-m.at<=45)
@@ -131,7 +133,7 @@ window.addEventListener('DOMContentLoaded',()=>{
       return box;
     }));
     const parts=[];
-    if(Number.isFinite(d.cpu_wait))parts.push(t('Attesa CPU ','CPU wait ')+d.cpu_wait+'%');
+    if(Number.isFinite(d.cpu_wait))parts.push(t('Attesa CPU (PSI) ','CPU wait (PSI) ')+d.cpu_wait+'%');
     if(Number.isFinite(d.weight))parts.push(t('Peso CPU ','CPU weight ')+d.weight);
     for(const [k,name,unit] of [['conntrack','Conntrack','%'],['gateway_ms','Gateway',' ms'],['latency','WAN',' ms'],['extra',t('Δ sotto carico','Loaded Δ'),' ms'],['rate','WAN',' Mbps']]){
       if(Number.isFinite(d[k]))parts.push(name+' '+d[k]+unit);
@@ -191,6 +193,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     }finally{sending=false;}
   }
   panel.ontoggle=()=>{if(panel.open)load();};
+  window.addEventListener('pdw:refresh',()=>{if(panel.open)load();});
   let last=0;
   startDashboardPoll(()=>{if(view?.trial||(!dirty&&Date.now()-last>(panel.open?15000:60000))){last=Date.now();return load();}},1000);
 });

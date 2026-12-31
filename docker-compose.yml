@@ -36,8 +36,9 @@ services:
     - AP_INTERFACE1=wlan0
     - AP_INTERFACE2=wlan1
 
-    # Solo dopo aver stabilizzato i nomi delle radio. Vuoto = riserva spenta.
-    # Only after pinning the radio names. Leave empty to disable standby.
+    # Profilo numerato facoltativo: wlan0 + wlan1, riserva wlan3 in .env.
+    # Optional numbered profile: keep both AP names, set WIFI_STANDBY=wlan3
+    # in .env after preparing the host. Empty disables standby.
     - WIFI_STANDBY=${WIFI_STANDBY:-}
     - WIFI_STANDBY_CHANNEL=${WIFI_STANDBY_CHANNEL:-6}
 

@@ -3,7 +3,7 @@
 # PI-DOCK-WIFI 1.7 → 1.8  |  PREPARAZIONE OFFLINE / OFFLINE PREPARATION
 # ==============================================================================
 #
-# bash tools/prepare-1.8.sh SOURCE NEW_DIRECTORY [ID_PATH_24 ID_PATH_5]
+# bash tools/prepare-1.8.sh SOURCE NEW_DIRECTORY [ID_PATH_24 ID_PATH_5 [--numbered]]
 # Non applica nulla. Non legge .env, non scrive nella sorgente o nel sistema.
 # No installation. Never read .env or write to the source tree or the system.
 
@@ -13,7 +13,8 @@ export LC_ALL=C
 umask 077
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
-[[ $# == 2 || $# == 4 ]] || fail 'Expected SOURCE NEW_DIRECTORY [ID_PATH_24 ID_PATH_5]'
+[[ $# == 2 || $# == 4 || ( $# == 5 && $5 == --numbered ) ]] ||
+    fail 'Expected SOURCE NEW_DIRECTORY [ID_PATH_24 ID_PATH_5 [--numbered]]'
 release=$(cd "$(dirname "$0")/.." && pwd -P)
 src=$(cd "$1" && pwd -P)
 dest=$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")
@@ -23,13 +24,14 @@ dest=$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")
 # 1. Identità delle schede. Nessuna dipendenza dall'ordine di inizializzazione.
 #    Map PCI slots independently of kernel enumeration. SDIO is separate.
 standby=
-if [[ $# == 4 ]]; then
+if [[ $# -ge 4 ]]; then
     for id in "$3" "$4"; do
         [[ "$id" =~ ^[[:alnum:]_.:-]*pci-[[:xdigit:]]{4}:[[:xdigit:]]{2}:[[:xdigit:]]{2}\.[0-7]$ ]] ||
             fail 'Invalid PCI ID_PATH'
     done
     [[ "$3" != "$4" ]] || fail 'The two PCI slots must differ'
     standby=wlan-safe
+    if [[ ${5:-} == --numbered ]]; then standby=wlan3; fi
 fi
 
 cd "$src"
@@ -42,6 +44,12 @@ emergency=config/hostapd/hostapd_emergency.conf.template
 grep -q 'COPY config/wifi/' Dockerfile || fail 'Check Dockerfile'
 grep -q 'wifi/supervise.sh' config/entrypoint.sh || fail 'Check supervisor'
 grep -q 'WIFI_STANDBY' docker-compose.yml && fail 'Check existing standby options'
+if [[ $standby == wlan3 ]]; then
+    [[ ! -L provision && ! -e provision/wifi-names.sh && ! -L provision/wifi-names.sh ]] ||
+        fail 'Review existing provisioning scripts'
+    [[ $(sed -nE 's/^[[:space:]]*-[[:space:]]+(AP_INTERFACE[12]=.*)$/\1/p' docker-compose.yml | sort) == \
+        $'AP_INTERFACE1=wlan0\nAP_INTERFACE2=wlan1' ]] || fail 'Numbered profile requires wlan0 and wlan1'
+fi
 
 # 2. Sostituisci solo i moduli applicativi standard della 1.7.
 #    Refuse to overwrite any locally customized application module.
@@ -64,6 +72,11 @@ SUMS
 mkdir "$dest"
 out=$dest/overlay
 mkdir -p "$out/config/wifi" "$out/config/hostapd"
+extras=(config/wifi/standby.sh "$emergency")
+if [[ $standby == wlan3 ]]; then
+    mkdir -p "$out/provision"
+    extras+=(provision/wifi-names.sh)
+fi
 # Aggiorna lo script host solo se è quello originale della 1.7.
 # Leave customized host provisioning to the administrator.
 if [[ ! -L Dockerfile && "$("${sha[@]}" Dockerfile)" == '2f0c4593063327ecc98ee21aca8f51fbf59c8742fc77db98d7b1d3def563f929  Dockerfile' ]]; then
@@ -77,7 +90,7 @@ if [[ -f start_system.sh && ! -L start_system.sh ]]; then
         echo 'Custom start_system.sh preserved. Review Wi-Fi boot rules before switching radio names.' >&2
     fi
 fi
-for f in "${files[@]}" config/wifi/standby.sh "$emergency"; do
+for f in "${files[@]}" "${extras[@]}"; do
     cp "$release/$f" "$out/$f"
 done
 
@@ -116,10 +129,10 @@ awk -v ap="$standby" -v template="$emergency" '
     /^    image: pi-dock-wifi:1\.7\.0$/ {sub(/1\.7\.0$/, "1.8.0")}
     /^    - AP_INTERFACE[12]=[a-zA-Z0-9_.-]+$/ && svc=="pi-dock-wifi:" {
         if ($2 ~ /^AP_INTERFACE1=/) {
-            if (ap) sub(/=.*/, "=wlan-p24")
+            if (ap=="wlan-safe") sub(/=.*/, "=wlan-p24")
             a++
         } else {
-            if (ap) sub(/=.*/, "=wlan-p5")
+            if (ap=="wlan-safe") sub(/=.*/, "=wlan-p5")
             b++
             print
             print ""
@@ -156,5 +169,5 @@ if [[ -n "$standby" ]]; then
 fi
 "${sha[@]}" docker-compose.yml config/{entrypoint,healthcheck}.sh "${files[@]}" > "$dest/before.sha256"
 (cd "$out" && "${sha[@]}" docker-compose.yml config/{entrypoint,healthcheck}.sh \
-    "${files[@]}" config/wifi/standby.sh "$emergency") > "$dest/after.sha256"
+    "${files[@]}" "${extras[@]}") > "$dest/after.sha256"
 printf 'Prepared only. Keep the directory private. Check before.sha256 before installation.\n'

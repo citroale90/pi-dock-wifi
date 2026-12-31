@@ -196,7 +196,7 @@ mono=360; poll
 [[ "$(cat "$area/actions")" == launched ]]
 mono=370; poll; mono=380; poll; mono=390; poll
 [[ "$(cat "$area/actions")" == launched ]]
-jq -e '.phase=="cooldown"' "$run/standby.json" >/dev/null
+jq -e '.phase=="cooldown" and .iface=="wlan-safe" and .channel==6' "$run/standby.json" >/dev/null
 if grep -rFq "$WPA_PASSPHRASE1" "$run" "$state"; then exit 1; fi
 echo 'PASS loss of hostapd, guarded launch, no restart loop or secrets'
 

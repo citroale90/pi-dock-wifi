@@ -135,13 +135,14 @@ allowed() {
 # ==============================================================================
 
 publish() {
-    local phase=$1 clients=${2:-null} old
+    local phase=$1 clients=${2:-null} old iface=
+    if valid_name "$ap"; then iface=$ap; fi
     old=$(jq -r '.phase' "$run/standby.json" 2>/dev/null) || old=
     if [[ "$old" != "$phase" ]]; then
         printf '[wifi-watch] standby=%s\n' "$phase"
     fi
-    printf '{"phase":"%s","clients":%s,"at":%s,"channel":%s}\n' \
-        "$phase" "$clients" "$now" "$channel" > "$run/.standby.tmp" &&
+    printf '{"phase":"%s","clients":%s,"at":%s,"channel":%s,"iface":"%s"}\n' \
+        "$phase" "$clients" "$now" "$channel" "$iface" > "$run/.standby.tmp" &&
         mv -f "$run/.standby.tmp" "$run/standby.json"
 }
 

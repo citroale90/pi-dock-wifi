@@ -13,12 +13,20 @@ source_file=${1:-start_system.sh}
 grep -q '^# .*Fine profilo Wi-Fi ' "$source_file" || exit 1
 sed -e '/^# .*Fine profilo Wi-Fi /q' \
     -e "s|/etc/systemd/network|$tmp/network|g" \
+    -e "s|/etc/systemd/system|$tmp/units|g" \
+    -e "s|/usr/local/lib/pi-dock-wifi-names|$tmp/lib/names|g" \
     -e "s|/etc/udev/rules.d/70-persistent-net-names.rules|$tmp/legacy|g" \
     -e "s|/boot/firmware/config.txt|$tmp/config.txt|g" \
     -e "s|/boot/firmware/cmdline.txt|$tmp/cmdline.txt|g" \
     "$source_file" > "$tmp/start_system.sh"
 # Limit the fake sudo to the sandbox. Never run real privileged commands.
-mkdir "$tmp/bin"
+mkdir "$tmp/bin" "$tmp/provision"
+sed -e "s|/etc/systemd/system|$tmp/units|g" \
+    -e "s|/usr/local/lib/pi-dock-wifi-names|$tmp/lib/names|g" \
+    -e "s|/run/pi-dock-wifi-names.pending|$tmp/pending|g" \
+    -e '/^export PATH=/d' -e '/^    \[\[ \$EUID == 0 /d' \
+    provision/wifi-names.sh > "$tmp/provision/wifi-names.sh"
+if grep -Eq '/(etc/systemd/system|usr/local/lib/|run/pi-dock)' "$tmp/provision/wifi-names.sh"; then exit 1; fi
 export BOOT_TEST_DIR="$tmp"
 export TMPDIR="$tmp"
 cat > "$tmp/bin/sudo" <<'STUB'
@@ -26,6 +34,9 @@ cat > "$tmp/bin/sudo" <<'STUB'
 set -eu
 cd "$BOOT_TEST_DIR"
 printf '%s\n' "$1" >> calls
+if [[ $1 == /bin/bash && $2 == "$PWD/provision/wifi-names.sh" && $3 == --install ]]; then
+    exec "$@"
+fi
 for arg in "${@:2}"; do
     [[ $arg == -* || ( $arg == "$PWD/"* && $arg != */../* ) ]] || exit 1
 done
@@ -36,7 +47,15 @@ case "$1" in
     *) exit 1 ;;
 esac
 STUB
-chmod +x "$tmp/bin/sudo"
+cat > "$tmp/bin/systemctl" <<'STUB'
+#!/bin/bash
+[[ $1 != show ]] || { echo loaded; exit 0; }
+[[ $1 == is-enabled && ( ${ENGINE:-} == both || $2 == "${ENGINE:-}.service" ) ]] || exit 1
+echo enabled
+STUB
+for tool in ip udevadm; do printf '#!/bin/bash\nexit 99\n' > "$tmp/bin/$tool"; done
+chmod +x "$tmp/bin/"*
+export ENGINE=none
 export PATH="$tmp/bin:$PATH"
 check() { bash "$tmp/start_system.sh" --check-wifi; }
 enable() { bash "$tmp/start_system.sh" --enable-broadcom; }
@@ -49,6 +68,18 @@ blocked() {
     cmp "$tmp/before-cmdline" "$tmp/cmdline.txt"
 }
 
+for option in -h --help; do
+    bash "$tmp/start_system.sh" "$option" > "$tmp/help"
+    grep -q 'wlan3' "$tmp/help"
+    grep -q 'reboot' "$tmp/help"
+done
+for option in --unknown '--check-wifi extra' '--enable-broadcom typo'; do
+    result=0
+    bash "$tmp/start_system.sh" $option > /dev/null 2>&1 || result=$?
+    [[ $result == 2 ]]
+done
+[[ ! -e "$tmp/calls" ]]
+echo 'PASS bilingual help and invalid arguments without boot files or sudo'
 echo 'console=tty1 root=LABEL=test rootwait' > "$tmp/cmdline.txt"
 echo 'dtoverlay=disable-wifi' > "$tmp/config.txt"
 echo 'SUBSYSTEM=="net", NAME="wlan0"' > "$tmp/legacy"
@@ -167,3 +198,44 @@ mv "$tmp/config/hostapd/hostapd_emergency.conf.template" "$tmp/missing"
 reject
 blocked
 echo 'PASS boot profiles, legacy rules, partial migration, duplicate slot and missing template'
+
+mv "$tmp/missing" "$tmp/config/hostapd/hostapd_emergency.conf.template"
+cp docker-compose.yml "$tmp/docker-compose.yml"
+cp "$tmp/calls" "$tmp/log"
+ENGINE=both
+blocked
+if bash "$tmp/start_system.sh" >/dev/null 2>&1; then exit 1; fi
+for ENGINE in podman-restart docker; do
+    reject
+    cmp "$tmp/log" "$tmp/calls"
+    # Only the preamble of the no-argument path is present in this fixture.
+    bash "$tmp/start_system.sh"
+    dropin="$tmp/units/$ENGINE.service.d/25-pdw-radio.conf"
+    grep -Fxq "ExecStartPre=-/usr/bin/timeout 25s /bin/bash $tmp/lib/names --boot" "$dropin"
+    cmp "$tmp/provision/wifi-names.sh" "$tmp/lib/names"
+    [[ -f $tmp/pending ]]
+    bash "$tmp/lib/names" --boot
+    mv "$tmp/pending" "$tmp/marker-$ENGINE"
+    cp "$tmp/calls" "$tmp/log"
+    bash "$tmp/start_system.sh"
+    enable >/dev/null
+    check | grep -Fx 'Wi-Fi AP=wlan0,wlan1 · Broadcom=wlan3'
+    cmp "$tmp/log" "$tmp/calls"
+    [[ ! -e $tmp/pending ]]
+    mv "$dropin" "$tmp/saved-$ENGINE"
+done
+ENGINE=both
+bash "$tmp/start_system.sh" --enable-broadcom podman >/dev/null
+bash "$tmp/start_system.sh"
+check >/dev/null
+if bash "$tmp/start_system.sh" --enable-broadcom docker >/dev/null 2>&1; then exit 1; fi
+file="$tmp/units/podman-restart.service.d/25-pdw-radio.conf"
+echo 'ExecStartPre=' >> "$file"
+cp "$file" "$tmp/custom"
+blocked
+reject
+cmp "$tmp/custom" "$file"
+printf '    - AP_INTERFACE1=wlan-p24\n    - AP_INTERFACE2=wlan-p5\n' > "$tmp/docker-compose.yml"
+blocked
+reject
+echo 'PASS automatic numbered setup, both engines, explicit selection and repeat runs'

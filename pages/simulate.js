@@ -132,6 +132,30 @@
     };
     label.append(select);document.getElementById('wifiWatch').prepend(label);
   });
+  // Only network diagnostics follow this scenario. The other demo panels stay live.
+  let standby='ready';
+  window.addEventListener('load',()=>{
+    const form=document.createElement('div'),label=document.createElement('label');
+    const select=document.createElement('select'),note=document.createElement('small');
+    form.className='pdw-path-form';
+    label.textContent=t('Demo · Network diagnostics','Demo · Diagnostica di rete');
+    select.id='demoStandby';
+    for(const [value,title] of [
+      ['unavailable',t('Before reboot','Prima del riavvio')],
+      ['ready',t('Main radios online','Radio principali attive')],
+      ['active',t('Both radios down','Entrambe le radio guaste')],
+      ['draining',t('Main radios restored','Radio principali ripristinate')]
+    ])select.add(new Option(title,value));
+    select.value=standby;
+    select.onchange=()=>{
+      standby=select.value;
+      window.dispatchEvent(new Event('pdw:refresh'));
+    };
+    note.textContent=t('wlan0 and wlan1 serve the main networks. The onboard wlan3 uses the same 2.4 GHz SSID and waits for the last client to leave before switching off.',
+      'Le radio principali sono wlan0 e wlan1. La riserva integrata wlan3 usa lo stesso SSID a 2,4 GHz e si spegne quando si scollega l’ultimo client.');
+    label.append(select);form.append(label,note);
+    document.querySelector('#pdw-router .pdw-findings').before(form);
+  });
   const local={demo:true,ready:true,revision:'demo',copies:[],config:{profile:'behind-modem',interval:'60',
     probes:'',lookup:'',modem:'',backup:'',block:'',services:'',forwards:'',https:'0',admin:'',tls_only:'no',failover:'no'}};
   const snapshots=new Map();
@@ -160,7 +184,14 @@
         crowded:i===6,count:i%2?5:12,latency:i%2?1.8:4.1,samples:12})),
       channels:{wlan0:{busy:47,freq:2437},wlan1:{busy:14,freq:5180}}};
     local.diagnostics.checks.ethernet=true;
-    local.standby={at:now(),phase:'ready',clients:null};
+    local.standby={at:now(),phase:standby,iface:'wlan3',channel:6,
+      clients:standby==='active'?3:standby==='draining'?1:null};
+    if(standby==='unavailable')local.diagnostics.cpu_wait=null;
+    if(standby==='active'){
+      local.diagnostics.checks.wifi=false;
+      local.diagnostics.issues=['wifi'];
+      local.diagnostics.channels={};
+    }
     return response(local);
   }
   for(const p of Object.values(info.known)){

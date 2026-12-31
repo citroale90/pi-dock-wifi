@@ -13,6 +13,8 @@
 
 **[What’s new in 1.8.0](CHANGELOG.md)** · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback) · [Standby Wi-Fi](docs/en/STANDBY.md)
 
+Open **Resources → Network diagnostics** to simulate the switch from `wlan0` and `wlan1` to the onboard Broadcom `wlan3` and back. Run `bash start_system.sh --help` to see the setup options without making changes.
+
 **A Raspberry Pi 5 router with open configuration and direct control of your network.** Two Wi-Fi radios, DHCP/DNS, Pi-hole filtering and an SSH terminal, managed with Compose on rootful Podman or Docker.
 
 `Raspberry Pi 5` · `Linux ARM64` · `Podman / Docker` · `Italiano / English`

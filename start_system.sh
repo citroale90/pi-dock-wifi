@@ -1,6 +1,46 @@
 #!/bin/bash
 # Standalone host setup: private backup, storage and UPS shutdown are excluded.
 # Traduzione / Translation: Preparazione host autonoma: esclusi backup privati, storage e spegnimento UPS
+
+usage() {
+    cat <<'HELP'
+Pi-Dock-Wifi · bash start_system.sh [opzione / option]
+
+  bash start_system.sh
+    Configurazione completa. Può interrompere la rete e riavviare il Raspberry.
+    Full setup. May interrupt networking and reboot the Raspberry Pi.
+    Senza regole .link resta il profilo a due radio.
+    Without .link rules the two-radio profile stays in place.
+    Con le tre regole .link e Compose su wlan0/wlan1, prepara wlan3 e psi=1.
+    With three .link rules and wlan0/wlan1 in Compose, stage wlan3 and psi=1.
+    Rileva un solo servizio abilitato / Detects one enabled service
+    (podman-restart.service or docker.service).
+
+  --check-wifi
+    Verifica il profilo di avvio in sola lettura. / Read-only boot profile check.
+  --enable-broadcom [podman|docker]
+    Solo Broadcom e psi=1 senza riavvio. Richiede le tre regole .link.
+    Stage Broadcom and psi=1 only. Requires all three .link rules. No reboot.
+    Specifica il motore solo in caso di ambiguità. / Specify the engine if ambiguous.
+  --setup-podman [USER]
+    Configura Podman rootful. L'accesso al socket equivale a privilegi root.
+    Set up rootful Podman. Socket access grants root-equivalent privileges.
+  -h, --help
+    Mostra questa guida senza modifiche. / Show help without making changes.
+
+Guida / Guide: docs/it/RISERVA.md · docs/en/STANDBY.md
+HELP
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    case "${1:-}" in
+        -h|--help) usage; exit 0 ;;
+        --setup-podman|--enable-broadcom) [[ $# -le 2 ]] || { usage >&2; exit 2; } ;;
+        --check-wifi) [[ $# == 1 ]] || { usage >&2; exit 2; } ;;
+        *) [[ $# == 0 ]] || { usage >&2; exit 2; } ;;
+    esac
+fi
+
 SERVICE_FILE_UDEV="/etc/udev/rules.d/70-persistent-net-names.rules"
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -142,10 +182,47 @@ prepare_wifi_boot() {
     NEED_REBOOT=1
 }
 
+# Un solo servizio deve assegnare i nomi. Non migrare automaticamente
+# da un motore all'altro e non sovrascrivere una scelta precedente.
+# Only one service may assign names. Never switch engines implicitly.
+radio_unit() {
+    local service=$1
+    [[ $service != podman ]] || service=podman-restart
+    echo "/etc/systemd/system/$service.service.d/25-pdw-radio.conf"
+}
+
+numbered_engine() {
+    local engine service file selected= installed= count=0
+    for service in podman-restart docker; do
+        engine=${service%-restart}
+        file=$(radio_unit "$engine")
+        if [[ -e $file || -L $file ]]; then
+            [[ -z $installed ]] || return 1
+            installed=$engine
+        fi
+        [[ -z ${1:-} || $engine == "$1" ]] || continue
+        [[ $(systemctl is-enabled "$service.service" 2>/dev/null) == enabled ]] || continue
+        count=$((count + 1))
+        selected=$engine
+    done
+    if [[ $count == 2 && -n $installed ]]; then selected=$installed
+    elif [[ $count != 1 || ( -n $installed && $installed != "$selected" ) ]]; then return 1
+    fi
+    echo "$selected"
+}
+
+numbered_hook_ready() {
+    local helper=/usr/local/lib/pi-dock-wifi-names file
+    file=$(radio_unit "$1")
+    [[ -f $helper && -x $helper && ! -L $helper && -f $file && ! -L $file ]] || return 1
+    cmp -s "$PROJECT_DIR/provision/wifi-names.sh" "$helper" || return 1
+    [[ $(sed -n '/^ExecStartPre=/p' "$file") == "ExecStartPre=-/usr/bin/timeout 25s /bin/bash $helper --boot" ]]
+}
+
 # --check-wifi legge soltanto. --enable-broadcom prepara solo il prossimo boot.
 # --check-wifi is read-only. --enable-broadcom only stages the next boot.
 if [[ "${BASH_SOURCE[0]}" == "$0" && ( $# == 0 || "${1:-}" == --check-wifi || "${1:-}" == --enable-broadcom ) ]]; then
-    [[ $# -le 1 ]] || exit 2
+    [[ $# -le 1 || $2 == podman || $2 == docker ]] || { usage >&2; exit 2; }
     WIFI_BOOT=$(wifi_boot_profile /etc/systemd/network "$SERVICE_FILE_UDEV") || {
         echo 'Wi-Fi: controllare .link e udev / check .link and udev rules' >&2
         exit 1
@@ -158,13 +235,38 @@ if [[ "${BASH_SOURCE[0]}" == "$0" && ( $# == 0 || "${1:-}" == --check-wifi || "$
     [[ -f "$WIFI_CONFIG" && -r "$WIFI_CONFIG" && ! -L "$WIFI_CONFIG" ]] || exit 1
     WIFI_DISABLED=$(wifi_overlay_status) || { echo "Verificare / review $WIFI_CONFIG" >&2; exit 1; }
     if [[ "$WIFI_BOOT" == mapped ]]; then
-        # Le interfacce di Compose devono seguire i due slot PCI.
-        # Check the two AP names without loading credentials from .env.
-        [[ $(sed -nE 's/^[[:space:]]*-[[:space:]]+(AP_INTERFACE[12]=[^[:space:]#]+).*/\1/p' \
-            "$PROJECT_DIR/docker-compose.yml" | sort) == $'AP_INTERFACE1=wlan-p24\nAP_INTERFACE2=wlan-p5' ]] || {
-            echo 'Verificare / check AP_INTERFACE1, AP_INTERFACE2 in docker-compose.yml' >&2
-            exit 1
-        }
+        # Mantieni compatibili le installazioni che usano i nomi degli slot.
+        # Existing slot names still work without the optional numbering hook.
+        ap_names=$(sed -nE 's/^[[:space:]]*-[[:space:]]+(AP_INTERFACE[12]=[^[:space:]#]+).*/\1/p' \
+            "$PROJECT_DIR/docker-compose.yml" | sort)
+        case "$ap_names" in
+            $'AP_INTERFACE1=wlan-p24\nAP_INTERFACE2=wlan-p5')
+                [[ $# -lt 2 ]] || { echo 'Slot names already selected / Nomi a slot già selezionati' >&2; exit 2; }
+                for engine in podman docker; do
+                    file=$(radio_unit "$engine")
+                    [[ ! -e $file && ! -L $file ]] || { echo "Verificare / Check $file" >&2; exit 1; }
+                done
+                ;;
+            $'AP_INTERFACE1=wlan0\nAP_INTERFACE2=wlan1')
+                engine=$(numbered_engine "${2:-}") || {
+                    echo 'Verificare il servizio di avvio / Check boot service (bash start_system.sh --help)' >&2
+                    exit 1
+                }
+                # Prima verifica cmdline.txt. Nessuna rinomina a caldo.
+                # Validate cmdline.txt before staging changes for the next boot.
+                if [[ ${1:-} != --check-wifi ]] && ! numbered_hook_ready "$engine"; then
+                    psi_cmdline >/dev/null || exit 1
+                    sudo /bin/bash "$PROJECT_DIR/provision/wifi-names.sh" --install "$engine" || exit 1
+                fi
+                numbered_hook_ready "$engine" || {
+                    echo 'Verificare la numerazione / Check provision/wifi-names.sh' >&2
+                    exit 1
+                }
+                [[ ${1:-} != --check-wifi ]] || echo 'Wi-Fi AP=wlan0,wlan1 · Broadcom=wlan3'
+                ;;
+            *) echo 'Verificare / check AP_INTERFACE1, AP_INTERFACE2 in docker-compose.yml' >&2
+               exit 1 ;;
+        esac
     fi
     if [[ "${1:-}" == --check-wifi ]]; then
         printf 'Wi-Fi profile=%s\ndisable-wifi=%s\n' "$WIFI_BOOT" "$WIFI_DISABLED"
@@ -342,10 +444,11 @@ ensure_irq_affinity() {
 
     # ── 1. Script (crea se manca O se versione obsoleta) ─────────────────────
     # Traduzione / Translation: 1. Create the script when missing or outdated
-    if [ ! -f "$SCRIPT_PATH" ] || grep -qx '# SCRIPT_VERSION=1' "$SCRIPT_PATH"; then
+    if [ ! -f "$SCRIPT_PATH" ] || grep -qx '# SCRIPT_VERSION=1' "$SCRIPT_PATH" ||
+            [[ $(sha256sum "$SCRIPT_PATH" | cut -d' ' -f1) == d22200e43c47fd7a461244ffbf047d30c24814629bb12293422f52d0e3df5042 ]]; then
         sudo tee "$SCRIPT_PATH" > /dev/null <<'END_SCRIPT'
 #!/bin/bash
-# SCRIPT_VERSION=1.8
+# SCRIPT_VERSION=1.8-radio
 # IRQ affinity pi-router -- mask: 1=CPU0 2=CPU1 4=CPU2 8=CPU3
 # Layout: CPU0 sistema | CPU1 WiFi (NAPI) | CPU2 eth0+audio | CPU3 SSD UAS.
 # I numeri IRQ cambiano tra boot: risoluzione per nome da /proc/interrupts.
@@ -368,12 +471,9 @@ set_affinity "eth0"          4   # ethernet               -> CPU2 | IT/EN: Ether
 
 # mt7915e: affinity MSI non supportata (brcmstb) -> threaded NAPI su CPU1.
 # Traduzione / Translation: mt7915e MSI affinity is unsupported by brcmstb; use threaded NAPI on CPU1
-radios=(wlan0 wlan1)
-if [[ -f /etc/systemd/network/10-pdw-p24.link && -f /etc/systemd/network/10-pdw-p5.link ]]; then
-    radios=(wlan-p24 wlan-p5)
-fi
-for iface in "${radios[@]}"; do
-    [ -e "/sys/class/net/$iface" ] || continue
+# Solo MediaTek presenti / Check live devices, never apply this to Broadcom.
+for iface in wlan0 wlan1 wlan-p24 wlan-p5; do
+    [[ $(readlink "/sys/class/net/$iface/device/driver") == */mt7915e ]] || continue
     echo 1 > "/sys/class/net/$iface/threaded" 2>/dev/null
     # RPS di riserva per il path non-NAPI (mask 2 = CPU1)
     # Traduzione / Translation: Fallback RPS for the non-NAPI path, mask 2 = CPU1
@@ -382,8 +482,11 @@ for iface in "${radios[@]}"; do
     done
 done
 sleep 1
-for pid in $(pgrep -f '^napi/wlan(0|1|-p24|-p5)(-|$)'); do
-    taskset -pc 1 "$pid" >/dev/null 2>&1 && echo "napi pid $pid -> CPU1"
+for iface in wlan0 wlan1 wlan-p24 wlan-p5; do
+    [[ $(readlink "/sys/class/net/$iface/device/driver") == */mt7915e ]] || continue
+    for pid in $(pgrep -f "^napi/$iface(-|$)"); do
+        taskset -pc 1 "$pid" >/dev/null 2>&1 && echo "napi pid $pid -> CPU1"
+    done
 done
 
 exit 0
@@ -552,7 +655,6 @@ fi
 
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-    [[ $# == 0 ]] || { echo 'Usage: start_system.sh [--check-wifi | --enable-broadcom | --setup-podman]' >&2; exit 2; }
     ensure_packages
     create_persistent_net_names_rule
     ensure_add_necessary_overlay || exit 1

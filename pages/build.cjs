@@ -52,5 +52,7 @@ for (const lang of ['en','it']) {
   write('console-'+lang+'.html','<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8">'+csp+
     '<style>body{background:#11151e;color:#a6e3bc;font:14px/1.6 monospace;padding:1em}pre{white-space:pre-wrap}</style></head><body><pre>'+
     (it?'Anteprima del terminale · sola lettura':'Terminal preview · read only')+
-    '\n\n$ iw dev\nphy#1\n    Interface wlan1\n    type AP\n    channel 36 (5180 MHz), 80 MHz\nphy#0\n    Interface wlan0\n    type AP\n    channel 6 (2437 MHz), 20 MHz\n\n$ ip -brief addr show br0\nbr0    UP    192.0.2.1/24</pre></body></html>');
+    '\n\n$ iw dev\nphy#2\n    Interface wlan3\n    type managed\nphy#1\n    Interface wlan1\n    type AP\n    channel 36 (5180 MHz), 80 MHz\nphy#0\n    Interface wlan0\n    type AP\n    channel 6 (2437 MHz), 20 MHz'+
+    '\n\n$ head -1 /proc/pressure/cpu\nsome avg10=0.28 avg60=0.40 avg300=0.38 total=2604855'+
+    '\n\n$ ip -brief addr show br0\nbr0    UP    192.0.2.1/24</pre></body></html>');
 }

@@ -13,6 +13,8 @@
 
 **[Novità della 1.8.0](CHANGELOG.md)** · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) · [Wi-Fi di riserva](docs/it/RISERVA.md)
 
+In **Risorse → Diagnostica di rete** puoi simulare il passaggio da `wlan0` e `wlan1` alla Broadcom `wlan3` e il rientro. Per vedere le opzioni di installazione senza modificare il sistema usa `bash start_system.sh --help`.
+
 **Un router Raspberry Pi 5 con configurazioni aperte e controllo diretto della rete.** Due radio Wi-Fi, DHCP/DNS, filtraggio Pi-hole e terminale SSH, gestiti con Compose su Podman rootful o Docker.
 
 `Raspberry Pi 5` · `Linux ARM64` · `Podman / Docker` · `Italiano / English`

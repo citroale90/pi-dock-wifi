@@ -59,7 +59,17 @@ async function main() {
         await panel.locator(':scope > summary').click();
         await panel.locator('[data-state=ok]').first().waitFor();
         await panel.locator('.pdw-hours > summary').click();
-        assert.match(await panel.locator('.pdw-findings').innerText(),/Standby Wi-Fi|Wi-Fi di riserva/);
+        const findings=panel.locator('.pdw-findings');
+        assert.match(await findings.innerText(),/Standby Wi-Fi · wlan3 · Ready|Wi-Fi di riserva · wlan3 · In attesa/);
+        for(const [phase,label] of [['unavailable',/Unavailable|Non disponibile/],
+          ['active',/Active · Channel 6 · 3 clients|Attiva · Canale 6 · 3 client/],
+          ['draining',/Draining · Channel 6 · 1 client|Rientro graduale · Canale 6 · 1 client/],
+          ['ready',/Ready|In attesa/]]){
+          await page.selectOption('#demoStandby',phase);
+          await findings.getByText(label).waitFor();
+          assert.equal((await panel.innerText()).includes('(PSI) 0.4%'),phase!=='unavailable');
+          assert.equal(await findings.locator('strong').count(),phase==='active'?1:0);
+        }
         for(const width of [320,390,768,1280]){
           await page.setViewportSize({width,height:900});
           assert.equal(await panel.locator('.pdw-hours-row:not(:first-child):visible').count(),48);
@@ -183,7 +193,7 @@ async function main() {
           await input.fill('');
           await section.locator('tbody tr').first().waitFor();
         }
-        console.log(lang,'OK: clients, radios, charts, watchdog recovery, WPS, logs, Pi-hole, terminal, 3 history panels, 4 sizes');
+        console.log(lang,'OK: clients, radios, 4 standby scenarios, PSI, charts, watchdog recovery, WPS, logs, Pi-hole, terminal, 3 history panels, 4 sizes');
         if(lang==='it'){
           await page.goto(url.href);
           await page.locator('html[lang=it] #languageSelect').waitFor();

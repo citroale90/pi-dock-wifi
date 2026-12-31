@@ -91,7 +91,9 @@ Per riprodurre le immagini su un computer di sviluppo con Node.js, Playwright e 
 
 ## Diagnostica di rete
 
-Se il kernel non espone `/proc/pressure/cpu`, la dashboard omette **Attesa CPU**. Il peso relativo del container resta visibile quando il cgroup lo espone. La voce **Wi-Fi di riserva** compare solo quando il supervisore riceve dati sulla riserva.
+**Attesa CPU (PSI)** mostra la media su 60 secondi quando il kernel espone `/proc/pressure/cpu`. Il peso relativo del container resta visibile quando il cgroup lo espone. **Wi-Fi di riserva** mostra interfaccia, stato, canale configurato e, quando disponibile, numero di client. Dopo 35 secondi senza dati aggiornati indica **Non disponibile**.
+
+Nella [demo](https://citroale90.github.io/pi-dock-wifi/) apri **Risorse → Diagnostica di rete**. Nel selettore prova il profilo prima del riavvio, le radio principali attive, il guasto di entrambe e il rientro graduale. La simulazione riguarda solo questo pannello.
 
 **Qualità Wi-Fi per ora** raggruppa le misure già archiviate per ora, radio e frequenza. Mostra le mediane di occupazione, risposta locale e client nelle ultime 24 ore di calendario, inclusa quella in corso. L’avviso richiede almeno tre valori validi di occupazione e una mediana del 75% o più. Le ore senza dati restano assenti. **Attesa CPU** misura la pressione negli ultimi 60 secondi. Il peso è quello esposto dal cgroup, se disponibile.
 

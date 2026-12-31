@@ -91,7 +91,9 @@ To reproduce the images on a development machine with Node.js, Playwright and Ch
 
 ## Network diagnostics
 
-The dashboard omits **CPU wait** when the kernel does not expose `/proc/pressure/cpu`. CPU weight remains visible when the cgroup provides it. **Standby Wi-Fi** appears only when the supervisor reports standby data.
+**CPU wait (PSI)** shows the 60-second average when the kernel exposes `/proc/pressure/cpu`. CPU weight remains visible when the cgroup provides it. **Standby Wi-Fi** shows the interface, state, configured channel and client count when available. It reports **Unavailable** after 35 seconds without fresh data.
+
+In the [demo](https://citroale90.github.io/pi-dock-wifi/), open **Resources → Network diagnostics**. Use the selector to try the state before reboot, normal operation, loss of both main radios and gradual return. The simulation affects only this panel.
 
 **Hourly Wi-Fi quality** groups existing samples by hour, interface and frequency. The last 24 calendar hours including the current hour show median airtime use, local response time and client count. A warning needs at least three valid airtime readings and a median of 75% or more. Missing hours remain empty. **CPU wait** shows 60-second CPU pressure. The cgroup weight appears when available.
 

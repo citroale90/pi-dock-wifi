@@ -2,6 +2,9 @@
 
 ## In sviluppo / Unreleased
 
+- IT · Avvio senza argomenti e guida bilingue con `-h` o `--help`. Con le tre regole verificate il profilo numerato conserva `wlan0` e `wlan1` e assegna `wlan3` alla Broadcom prima dei container. Restano disponibili i nomi per slot. La diagnostica mostra interfaccia e canale della riserva. La demo simula guasto e rientro.
+- EN · No-argument setup and bilingual help via `-h` or `--help`. With three verified rules, the numbered profile keeps `wlan0` and `wlan1` and assigns `wlan3` to the Broadcom before containers start. Slot names remain supported. Diagnostics show the standby interface and channel. The demo simulates failure and recovery.
+
 - IT · `start_system.sh` imposta `psi=1` una sola volta. Con i tre nomi radio verificati, `--enable-broadcom` prepara insieme la Broadcom e PSI con backup e senza riavvio. Il supervisore gestisce l’AP di riserva.
 - EN · `start_system.sh` sets `psi=1` exactly once. With all three radio names verified, `--enable-broadcom` stages the onboard Broadcom and PSI together with backups and no reboot. The supervisor manages the standby AP.
 
