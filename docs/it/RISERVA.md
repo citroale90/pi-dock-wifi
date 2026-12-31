@@ -1,6 +1,6 @@
 # Wi-Fi di riserva sul Raspberry Pi
 
-La radio integrata resta spenta in condizioni normali. Il suo profilo è [hostapd_emergency.conf.template](../../config/hostapd/hostapd_emergency.conf.template), montato in sola lettura. `CONFIG_FILES` continua a elencare le sole radio principali, gestite da [entrypoint.sh](../../config/entrypoint.sh).
+Con il profilo a tre radio il kernel rileva la Broadcom al boot come `wlan-safe`. In condizioni normali l’AP di riserva resta spento. Il suo profilo è [hostapd_emergency.conf.template](../../config/hostapd/hostapd_emergency.conf.template), montato in sola lettura. `CONFIG_FILES` continua a elencare le sole radio principali, gestite da [entrypoint.sh](../../config/entrypoint.sh).
 
 | File in `config/hostapd/` | Radio | Avvio |
 |---|---|---|
@@ -47,6 +47,31 @@ sha256sum -c "$stage/before.sha256"
 
 `overlay/` contiene i soli file da confrontare. In `config/hostapd/` aggiunge esclusivamente `hostapd_emergency.conf.template`. Se il file esiste già, la preparazione si ferma. Il preparatore conserva le personalizzazioni dei due script di avvio e controllo e di Compose e rifiuta moduli applicativi modificati. Lascia intatti `.env`, `state`, i due template principali, le liste di accesso, dnsmasq e iptables. Verifica le differenze solo in locale. Il Compose assegna `cpu_shares: 8192` al router e a Pi-hole per la contesa di CPU nello stesso gruppo. Il nuovo peso si applica alla ricreazione di ciascun servizio se supportato. Non è una quota garantita.
 
+## Regole per un’installazione già alla 1.8
+
+Se hai già i tre file in `links/`, riutilizzali dopo aver verificato gli slot. Altrimenti crea `10-pdw-p24.link` come segue. Sostituisci `ID_PATH_24` con l’output di `slot "$radio24"` descritto sopra. Per `10-pdw-p5.link` usa il percorso di `slot "$radio5"` e il nome `wlan-p5`.
+
+```ini
+[Match]
+Type=wlan
+Path=ID_PATH_24
+Driver=mt7915e
+
+[Link]
+Name=wlan-p24
+```
+
+Il file `10-pdw-safe.link` identifica la sola radio integrata tramite il driver.
+
+```ini
+[Match]
+Type=wlan
+Driver=brcmfmac
+
+[Link]
+Name=wlan-safe
+```
+
 ## Finestra di manutenzione
 
 Per verificare il profilo senza modificare il sistema usa `bash start_system.sh --check-wifi`. Controlla i tre template, le regole dei nomi e la presenza della direttiva nel file di boot. Con il profilo originale sono attesi `profile=standard` e `disable-wifi=present`. Il controllo non accende la radio. L’esecuzione senza opzioni esegue il provisioning completo e può riavviare il Raspberry.
@@ -55,8 +80,9 @@ Lo script conserva `start_system.sh` e `Dockerfile` personalizzati durante la mi
 
 1. Predisponi console locale, backup di configurazioni, stato e file di boot, immagine precedente e un ripristino indipendente dal Wi-Fi. Verifica le dipendenze esterne dai nomi delle radio. Costruisci l’immagine di prova da una copia privata con l’overlay e convalida Compose. Non distribuire l’overlay privato.
 2. La variante hardware predispone `wlan-p24` e `wlan-p5` per gli slot PCI e `wlan-safe` per l’unica Broadcom. Esamina i tre file in `links/` prima di installarli in `/etc/systemd/network/`. Verifica precedenze udev, initramfs e che il gestore di rete lasci libere le tre radio. Non usare questa variante con altre schede Broadcom o se la mappatura non è univoca.
-3. Solo in manutenzione, coordina il cambio dei nomi nel Compose con le regole host. Salva e disattiva le sole regole udev che forzano i vecchi nomi in `70-persistent-net-names.rules`. Rimuovi la disabilitazione del Wi-Fi integrato dalla configurazione di avvio appropriata. Verifica `profile=mapped` e `disable-wifi=absent` prima di riavviare con accesso locale. Con i tre file `.link` il provisioning evita di ricreare le regole precedenti o di disabilitare nuovamente la Broadcom. Controlla `iw dev`, driver, percorsi e nomi prima di avviare il container aggiornato. Un semplice riavvio di un container esistente conserva le vecchie variabili.
-4. Verifica l’healthcheck, le due radio, DHCP e DNS, poi esegui il controllo di sola lettura seguente. Il codice 0 indica prerequisiti soddisfatti. La prova non avvia la radio e non certifica l’associazione reale.
+3. Solo in manutenzione, salva e disattiva le sole regole udev che forzano i vecchi nomi in `70-persistent-net-names.rules`. Allinea `AP_INTERFACE1=wlan-p24` e `AP_INTERFACE2=wlan-p5` nel Compose e verifica la configurazione risolta. Con le tre regole installate, `bash start_system.sh --enable-broadcom` salva una copia di `/boot/firmware/config.txt` e commenta le direttive attive che spengono il Wi-Fi integrato. Il comando termina senza riavviare. Anche il provisioning completo esegue questo passaggio nel profilo `mapped`. Con file inclusi o sezioni ambigue occorre una verifica manuale.
+4. Verifica con `bash start_system.sh --check-wifi` che compaiano `profile=mapped` e `disable-wifi=absent`. Prima del riavvio da console impedisci l’avvio del vecchio container con i nomi precedenti. Controlla `iw dev`, driver, percorsi e nomi dopo il boot. Ricrea il solo container del router con le nuove variabili, compresa `WIFI_STANDBY=wlan-safe` per il soccorso automatico.
+5. Verifica l’healthcheck, le due radio, DHCP e DNS, poi esegui il controllo di sola lettura seguente. Il codice 0 indica prerequisiti soddisfatti. La prova non avvia la radio e non certifica l’associazione reale.
 
 ```bash
 podman exec pi-dock-wifi bash /opt/pi-dock-wifi/wifi/standby.sh preflight

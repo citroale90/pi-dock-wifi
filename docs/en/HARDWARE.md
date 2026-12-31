@@ -137,7 +137,7 @@ Firmware path: `/boot/firmware/config.txt`.
 | `arm_64bit=1` | 64-bit boot |
 | `dtparam=i2c_arm=on`, `dtparam=spi=on` | Peripheral buses; retain only if used |
 | `dtoverlay=vc4-kms-v3d` | Graphics KMS driver, not the PCIe radio driver |
-| `dtoverlay=disable-wifi` | Disable the built-in radio and avoid interface-name conflicts |
+| `dtoverlay=disable-wifi` | Standard two-radio profile only. With [Broadcom standby](STANDBY.md) the script comments out this directive after checking interface names |
 | `dtoverlay=pcie-32bit-dma-pi5` | Platform PCIe DMA setting; verify the overlay exists in your kernel/firmware |
 | `dtparam=pciex1_gen=3` | Reference uses Gen 3. Raspberry Pi certifies the exposed link for Gen 2; Gen 3 requires individual testing |
 | `usb_max_current_enable=1` | Firmware USB current limit option; does not compensate for an inadequate PSU |

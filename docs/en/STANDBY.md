@@ -1,6 +1,6 @@
 # Raspberry Pi standby Wi-Fi
 
-The onboard radio stays idle during normal operation. It has a dedicated read-only profile in [hostapd_emergency.conf.template](../../config/hostapd/hostapd_emergency.conf.template). `CONFIG_FILES` continues to list only the two primary radios managed by [entrypoint.sh](../../config/entrypoint.sh).
+With the three-radio profile, the kernel detects the onboard Broadcom at boot as `wlan-safe`. The standby AP stays off during normal operation. It has a dedicated read-only profile in [hostapd_emergency.conf.template](../../config/hostapd/hostapd_emergency.conf.template). `CONFIG_FILES` continues to list only the two primary radios managed by [entrypoint.sh](../../config/entrypoint.sh).
 
 | File under `config/hostapd/` | Radio | Startup |
 |---|---|---|
@@ -47,18 +47,42 @@ sha256sum -c "$stage/before.sha256"
 
 Inspect `overlay/` locally. The only addition under `config/hostapd/` is `hostapd_emergency.conf.template`. Preparation stops if that file already exists. The script merges just the relevant sections into the local Compose, entrypoint and health check, and refuses modified application modules. It preserves `.env`, `state`, the primary templates, access lists, dnsmasq and iptables. Compose sets `cpu_shares: 8192` for the router and Pi-hole. This relative weight helps under CPU contention among sibling groups where supported. It takes effect on each service's recreation and guarantees no fixed share.
 
+## Naming rules for an existing 1.8 installation
+
+If you already have the three files in `links/`, verify the slots and reuse them. Otherwise create `10-pdw-p24.link` as shown below. Replace `ID_PATH_24` with the output of `slot "$radio24"` above. For `10-pdw-p5.link` use the path from `slot "$radio5"` and the name `wlan-p5`.
+
+```ini
+[Match]
+Type=wlan
+Path=ID_PATH_24
+Driver=mt7915e
+
+[Link]
+Name=wlan-p24
+```
+
+The `10-pdw-safe.link` file matches a single onboard radio by driver.
+
+```ini
+[Match]
+Type=wlan
+Driver=brcmfmac
+
+[Link]
+Name=wlan-safe
+```
+
 ## Maintenance window
 
 Run `bash start_system.sh --check-wifi` for a read-only check of the three templates, naming rules and boot directive. The original profile should report `profile=standard` and `disable-wifi=present`. The check leaves the radio off. Running the script without options performs full provisioning and may reboot the host.
 
 Migration preserves customized copies of `start_system.sh` and `Dockerfile`. Integrate profile handling into your own scripts and review fixed names in IRQ/NAPI, monitoring and automation before changing the interface names.
 
-During maintenance, back up and disable only the udev rules assigning old wireless names in `70-persistent-net-names.rules`. After installing all three `.link` files and removing the boot overlay, verify `profile=mapped` and `disable-wifi=absent` before restarting. In this mode provisioning skips the legacy naming rules and leaves the onboard adapter enabled.
-
 1. Prepare local console access, private backups of configuration, state, boot files and the old image, and recovery independent of Wi-Fi. Check external references to radio names. Build the candidate in a private copy with the overlay and validate Compose. Never distribute the private overlay.
 2. The hardware variant assigns `wlan-p24` and `wlan-p5` by PCI slot and `wlan-safe` to the single Broadcom radio. Review the three files in `links/` before installing under `/etc/systemd/network/`. Check udev precedence, initramfs and that network managers leave all three interfaces alone. Do not use this mapping with additional Broadcom cards or ambiguous devices.
-3. During maintenance coordinate the new Compose names with the host mapping. Remove the setting disabling onboard Wi-Fi in the appropriate boot configuration. Reboot with a local console. Verify `iw dev`, drivers, slots and names before starting the updated container. Restarting an existing container retains its old environment.
-4. Check service health, both primary radios, DHCP and DNS. Run the read-only check below. Exit code 0 indicates that prerequisites passed. This does not start the AP or test a real association.
+3. During maintenance, back up and disable only the udev rules assigning old wireless names in `70-persistent-net-names.rules`. Set `AP_INTERFACE1=wlan-p24` and `AP_INTERFACE2=wlan-p5` in Compose and check the resolved configuration. Once the three rules are installed, `bash start_system.sh --enable-broadcom` backs up `/boot/firmware/config.txt` and comments out the active directives disabling onboard Wi-Fi. This command exits without rebooting. Full provisioning performs the same step in the `mapped` profile. Includes or ambiguous board sections require manual review.
+4. Run `bash start_system.sh --check-wifi` and verify `profile=mapped` and `disable-wifi=absent`. Prevent the old container from starting with stale names before rebooting from the local console. Verify `iw dev`, drivers, slots and names after boot. Recreate only the router container with the new environment, including `WIFI_STANDBY=wlan-safe` for automatic standby.
+5. Check service health, both primary radios, DHCP and DNS. Run the read-only check below. Exit code 0 indicates that prerequisites passed. This does not start the AP or test a real association.
 
 ```bash
 podman exec pi-dock-wifi bash /opt/pi-dock-wifi/wifi/standby.sh preflight

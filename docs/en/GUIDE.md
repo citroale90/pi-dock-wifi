@@ -103,7 +103,7 @@ This example matches `SSH_HOST=127.0.0.1`, port 22. For another target, collect 
 
 Read `start_system.sh` and the [boot configuration guide](HARDWARE.md#boot-configuration) first. The script retains local packages, persistent radio names, overlays, missing clock values, IRQ/NAPI, rfkill, NetworkManager and Avahi setup.
 
-On an existing router, run `bash start_system.sh --check-wifi` to inspect the [boot profile](STANDBY.md) without changing the system. The command below runs full provisioning.
+Before full provisioning, inspect the [boot profile](STANDBY.md) with the read-only `bash start_system.sh --check-wifi` command. The standard two-radio profile expects `dtoverlay=disable-wifi` to be active already. To use the onboard Broadcom, first prepare all three stable names and update Compose. The script never adds the overlay that disables Wi-Fi.
 
 ```sh
 bash start_system.sh

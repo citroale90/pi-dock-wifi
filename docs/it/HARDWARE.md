@@ -153,7 +153,7 @@ Percorso del firmware: `/boot/firmware/config.txt`.
 | `arm_64bit=1` | Avvio del sistema a 64 bit |
 | `dtparam=i2c_arm=on`, `dtparam=spi=on` | Abilitazione dei bus, da conservare solo se utilizzati |
 | `dtoverlay=vc4-kms-v3d` | Driver grafico KMS, non gestisce le radio PCIe |
-| `dtoverlay=disable-wifi` | Disabilita il Wi-Fi integrato; aiuta a lasciare i nomi alle radio esterne |
+| `dtoverlay=disable-wifi` | Solo profilo standard a due radio. Con la [riserva Broadcom](RISERVA.md) lo script commenta la direttiva dopo la verifica dei nomi |
 | `dtoverlay=pcie-32bit-dma-pi5` | Impostazione DMA della piattaforma per i dispositivi PCIe; verificare che l’overlay esista nel kernel/firmware scelto |
 | `dtparam=pciex1_gen=3` | Il riferimento usa Gen 3. Raspberry Pi certifica il collegamento esposto per Gen 2: Gen 3 resta una scelta da collaudare, non un requisito imposto dall’installer |
 | `usb_max_current_enable=1` | Imposta il limite di corrente USB previsto dal firmware; non sostituisce un alimentatore adeguato |

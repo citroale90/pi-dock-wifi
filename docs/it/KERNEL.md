@@ -235,7 +235,9 @@ auto_initramfs=1
 
 Con questo nome del kernel il firmware cerca **`initramfs_2712_wifi`**, nella stessa directory. Controllare e adattare eventuali direttive `initramfs ...`, `os_prefix`, `device_tree` o selezioni `kernel=` successive che cambiano il percorso o la selezione effettiva. Una direttiva esplicita `initramfs` deve indicare l’archivio della nuova release; non aggiungerne una concorrente senza esaminare il file.
 
-Per la topologia di riferimento B14 + MT7915E mantenere gli overlay `pcie-32bit-dma-pi5` e `disable-wifi` descritti nella [guida hardware](HARDWARE.md#configurazione-del-boot). Verificare che i relativi `.dtbo` esistano. PCIe Gen 3 e overclock non sono necessari per compilare il kernel: seguire i criteri hardware della guida, senza copiare integralmente `config.reference.txt`.
+Con B14 e MT7915E mantenere `pcie-32bit-dma-pi5` come indicato nella [guida hardware](HARDWARE.md#configurazione-del-boot). Solo il profilo standard a due radio usa `disable-wifi`. Per la [riserva Broadcom](RISERVA.md) verificare il driver `brcmfmac` e il supporto SDIO e mantenere abilitata la radio integrata. PCIe Gen 3 e overclock sono facoltativi.
+
+L’indicatore di attesa CPU legge `some avg60` da `/proc/pressure/cpu`. Con `CONFIG_PSI=y` e `CONFIG_PSI_DEFAULT_DISABLED=y`, impostare `psi=1` sulla riga di comando esistente del kernel durante la manutenzione e riavviare. Lo script Wi-Fi lascia invariato il parametro.
 
 Conservare `/boot/firmware/cmdline.txt` del proprio sistema, su **una sola riga**. Il `.config` contiene una riga di fallback con `root=/dev/mmcblk0p2`, mentre `CONFIG_CMDLINE_FROM_BOOTLOADER=y`: non copiarla sopra il `root=PARTUUID=...` o `root=UUID=...` effettivo del disco USB.
 
@@ -247,7 +249,9 @@ test -s "/boot/firmware/$PDW_INITRAMFS"
 test -d "/lib/modules/$PDW_RELEASE"
 test -s /boot/firmware/bcm2712-rpi-5-b.dtb
 test -s /boot/firmware/overlays/pcie-32bit-dma-pi5.dtbo
-test -s /boot/firmware/overlays/disable-wifi.dtbo
+if grep -Eq '^dtoverlay=disable-wifi([[:space:]#]|$)' /boot/firmware/config.txt; then
+    test -s /boot/firmware/overlays/disable-wifi.dtbo
+fi
 sudo gzip -t "/boot/firmware/$PDW_IMAGE"
 sudo modinfo -k "$PDW_RELEASE" -F vermagic mt7915e
 grep -nE 'kernel=|auto_initramfs=|^[[:space:]]*initramfs[[:space:]]|^\[' \

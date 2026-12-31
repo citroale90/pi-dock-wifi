@@ -9,7 +9,7 @@ PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # se la migrazione è incompleta o ci sono due regole per la stessa radio.
 # Install .link files during maintenance only. Stop on partial or mixed rules.
 wifi_boot_profile() {
-    local dir=$1 rules=$2 role file iface driver path first=
+    local dir=$1 rules=$2 role file iface driver path first= match
     local found=0
     for role in p24 p5 safe; do
         file="$dir/10-pdw-$role.link"
@@ -17,6 +17,7 @@ wifi_boot_profile() {
         [[ -f "$file" && -r "$file" && ! -L "$file" ]] || return 1
         iface=wlan-$role
         driver=mt7915e
+        match=$'[Match]\nType=wlan'
         if [[ "$role" == safe ]]; then
             driver=brcmfmac
         else
@@ -24,44 +25,95 @@ wifi_boot_profile() {
             [[ "$path" =~ ^[[:alnum:]_.:-]*pci-[[:xdigit:]]{4}:[[:xdigit:]]{2}:[[:xdigit:]]{2}\.[0-7]$ &&
                "$path" != "$first" ]] || return 1
             first=$path
+            match+=$'\nPath='"$path"
         fi
-        grep -Fxq "Driver=$driver" "$file" && grep -Fxq "Name=$iface" "$file" || return 1
+        # Solo le tre regole generate dal preparatore, senza nomi duplicati.
+        # Accept the generated rules only, ignoring comments and blank lines.
+        match+=$'\nDriver='"$driver"$'\n[Link]\nName='"$iface"
+        [[ $(sed -E '/^[[:space:]]*([#;].*)?$/d' "$file") == "$match" ]] || return 1
         found=$((found + 1))
     done
     case "$found" in
         0) echo standard ;;
         3)
-            if [[ -e "$rules" ]]; then
+            if [[ -e "$rules" || -L "$rules" ]]; then
                 [[ -r "$rules" ]] || return 1
-                if grep -Eq '^[^#]*NAME[[:space:]]*:?="wlan[01]"' "$rules"; then return 1; fi
+                if grep -Eq '^[^#]*NAME[[:space:]]*:?=[[:space:]]*"wlan[01]"' "$rules"; then return 1; fi
             fi
             echo mapped ;;
         *) return 1 ;;
     esac
 }
 
-# Verifica in sola lettura. Non esegue il provisioning e non riavvia l'host.
-# Read-only check. No provisioning or reboot.
-if [[ "${BASH_SOURCE[0]}" == "$0" && ( $# == 0 || "${1:-}" == --check-wifi ) ]]; then
+# Broadcom disponibile al boot. Solo il supervisore può avviare l'AP.
+# Enable the onboard adapter at boot. Only the supervisor starts the AP.
+WIFI_CONFIG=/boot/firmware/config.txt
+WIFI_DISABLE='^[[:space:]]*dtoverlay[[:space:]]*=[[:space:]]*(pi3-disable-wifi|disable-wifi(-pi5)?)([[:space:]#,]|$)'
+
+wifi_overlay_status() {
+    # Non riscrivere file inclusi o sezioni per altre schede.
+    # Refuse indirect settings and overlays in unrelated board sections.
+    awk -v disable="$WIFI_DISABLE" '
+        /^[[:space:]]*include[[:space:]]/ {invalid=1}
+        /^[[:space:]]*\[/ {other = ($0 !~ /^[[:space:]]*\[(all|pi5)\][[:space:]]*(#.*)?$/)}
+        $0 ~ disable {found=1; if (other) invalid=1}
+        END {if (invalid || !NR) exit 1; print found ? "present" : "absent"}
+    ' "$WIFI_CONFIG"
+}
+
+enable_broadcom() {
+    local backup
+    [[ "$WIFI_BOOT" == mapped ]] || {
+        echo 'Broadcom: servono tre nomi stabili / install all three .link files first' >&2
+        return 1
+    }
+    WIFI_DISABLED=$(wifi_overlay_status) || return 1
+    [[ "$WIFI_DISABLED" == present ]] || return 0
+    backup=$(sudo mktemp "$WIFI_CONFIG.before-broadcom.XXXXXX") || return 1
+    sudo cp "$WIFI_CONFIG" "$backup" || return 1
+    printf 'Backup %s\n' "$backup"
+    sudo sed -E -i "/$WIFI_DISABLE/s/^/# /" "$WIFI_CONFIG" || return 1
+    [[ $(wifi_overlay_status) == absent ]] || return 1
+    NEED_REBOOT=1
+}
+
+# --check-wifi legge soltanto. --enable-broadcom prepara solo il prossimo boot.
+# --check-wifi is read-only. --enable-broadcom only stages the next boot.
+if [[ "${BASH_SOURCE[0]}" == "$0" && ( $# == 0 || "${1:-}" == --check-wifi || "${1:-}" == --enable-broadcom ) ]]; then
+    [[ $# -le 1 ]] || exit 2
     WIFI_BOOT=$(wifi_boot_profile /etc/systemd/network "$SERVICE_FILE_UDEV") || {
         echo 'Wi-Fi: controllare .link e udev / check .link and udev rules' >&2
         exit 1
     }
-    if [[ "${1:-}" == --check-wifi ]]; then
-        [[ $# == 1 ]] || exit 2
+    if [[ "$WIFI_BOOT" == mapped || $# == 1 ]]; then
         for profile in 46w 56w emergency; do
             [[ -s "$PROJECT_DIR/config/hostapd/hostapd_$profile.conf.template" ]] || exit 1
         done
-        [[ -r /boot/firmware/config.txt ]] || exit 1
-        printf 'Wi-Fi profile=%s\n' "$WIFI_BOOT"
-        if grep -Eq '^[[:space:]]*dtoverlay=disable-wifi([[:space:]#]|$)' /boot/firmware/config.txt; then
-            echo 'disable-wifi=present'
-            [[ "$WIFI_BOOT" == standard ]] || exit 1
-        else
-            echo 'disable-wifi=absent'
-            [[ "$WIFI_BOOT" == mapped ]] || exit 1
-        fi
+    fi
+    [[ -f "$WIFI_CONFIG" && -r "$WIFI_CONFIG" && ! -L "$WIFI_CONFIG" ]] || exit 1
+    WIFI_DISABLED=$(wifi_overlay_status) || { echo "Verificare / review $WIFI_CONFIG" >&2; exit 1; }
+    if [[ "$WIFI_BOOT" == mapped ]]; then
+        # Le interfacce di Compose devono seguire i due slot PCI.
+        # Check the two AP names without loading credentials from .env.
+        [[ $(sed -nE 's/^[[:space:]]*-[[:space:]]+(AP_INTERFACE[12]=[^[:space:]#]+).*/\1/p' \
+            "$PROJECT_DIR/docker-compose.yml" | sort) == $'AP_INTERFACE1=wlan-p24\nAP_INTERFACE2=wlan-p5' ]] || {
+            echo 'Verificare / check AP_INTERFACE1, AP_INTERFACE2 in docker-compose.yml' >&2
+            exit 1
+        }
+    fi
+    if [[ "${1:-}" == --check-wifi ]]; then
+        printf 'Wi-Fi profile=%s\ndisable-wifi=%s\n' "$WIFI_BOOT" "$WIFI_DISABLED"
+        [[ "$WIFI_BOOT:$WIFI_DISABLED" == standard:present || "$WIFI_BOOT:$WIFI_DISABLED" == mapped:absent ]] || exit 1
         exit 0
+    fi
+    if [[ "${1:-}" == --enable-broadcom ]]; then
+        enable_broadcom || exit 1
+        echo 'Broadcom abilitata al boot / enabled at boot. Nessun riavvio / no reboot.'
+        exit 0
+    fi
+    if [[ "$WIFI_BOOT:$WIFI_DISABLED" == standard:absent ]]; then
+        echo 'Verificare i nomi delle radio / check radio mapping before provisioning' >&2
+        exit 1
     fi
 fi
 # ── Fine profilo Wi-Fi / End Wi-Fi profile ─────────────────────────────────
@@ -156,16 +208,17 @@ END_SCRIPT
 # Traduzione / Translation: Kernel overlays and parameters
 # ------------------------------------------------------
 ensure_add_necessary_overlay() {
-    local CONFIG="/boot/firmware/config.txt"
+    local CONFIG="$WIFI_CONFIG"
+    if [[ "$WIFI_BOOT" == mapped ]]; then
+        enable_broadcom || return 1
+    fi
     declare -a REQUIRED_LINES=(
-        "dtoverlay=disable-wifi"
         "usb_max_current_enable=1"
         "dtoverlay=pcie-32bit-dma-pi5"
         "dtparam=pciex1_gen=3"
     )
 
     for LINE in "${REQUIRED_LINES[@]}"; do
-        [[ "$LINE" != dtoverlay=disable-wifi || "${WIFI_BOOT:-standard}" != mapped ]] || continue
         if ! grep -qx "$LINE" "$CONFIG"; then
             echo "$LINE" | sudo tee -a "$CONFIG" > /dev/null
             NEED_REBOOT=1
@@ -424,10 +477,10 @@ fi
 
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-    [[ $# == 0 ]] || { echo 'Usage: start_system.sh [--check-wifi | --setup-podman]' >&2; exit 2; }
+    [[ $# == 0 ]] || { echo 'Usage: start_system.sh [--check-wifi | --enable-broadcom | --setup-podman]' >&2; exit 2; }
     ensure_packages
     create_persistent_net_names_rule
-    ensure_add_necessary_overlay
+    ensure_add_necessary_overlay || exit 1
     ensure_overclock_settings
     ensure_irq_affinity
     unblock_wifi
