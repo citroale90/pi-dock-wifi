@@ -1,12 +1,12 @@
 [Guide](GUIDE.md) · [Italiano](../it/WATCHDOG.md) · [Dashboard](DASHBOARD.md) · [Changelog](../../CHANGELOG.md)
 
-# Wi-Fi watchdog 1.6.0
+# Wi-Fi watchdog 1.7.0
 
 A responsive hostapd control socket cannot prove that a station can receive replies from the gateway. The dashboard now separates AP state from real local connectivity. The worker shares the existing container and uses its Python runtime, Linux packet sockets, iproute2, iw, ping and hostapd_cli. It needs no new capabilities, container engine API or Internet access.
 
 ## First-time setup
 
-For a new installation in **Monitor only** mode, run this from the 1.6.0 source directory before starting Compose. The default without a settings file is `auto`. The command preserves existing settings. For migration follow the upgrade procedure below.
+For a new installation in **Monitor only** mode, run this from the 1.7.0 source directory before starting Compose. The default without a settings file is `auto`. The command preserves existing settings. For migration follow the upgrade procedure below.
 
 ```bash
 sudo install -d -m 700 state/wifi
@@ -102,10 +102,10 @@ Reference devices have priority. A single failure can raise suspicion only. The 
 
 Use the [step-by-step shell procedures](../it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) for Podman rootful or the existing Docker Compose provider. Keep console access throughout maintenance. Recreating the primary container interrupts connectivity. Never run two instances in parallel.
 
-1. For 1.0, 1.1, 1.3, 1.4.x or 1.5.0, extract the release outside the existing source. In the old tree run `python3 -B /path/to/release/tools/prepare_wifi.py "$PWD" ../wifi-160-stage` with Python 3.9+. Inspect the generated overlay, verify both checksum lists in the correct directories and back up the originals listed in `before.sha256`. The tool writes only to a new staging directory. Retain the current image under a rollback tag and record its original tag. The upstream build pulls moving sources.
-2. In an authorized window seed `state/wifi/settings.json` with all defaults and `mode=observe` on a first install. Preserve existing settings. Apply only the reviewed overlay. Validate Compose and rebuild and recreate only `pi-dock-wifi` with `--no-deps`. Keep local operational files, credentials, DNS and terminal services intact.
+1. For 1.0, 1.1, 1.3, 1.4.x, 1.5.0 or 1.6.0, extract the release outside the existing source. In the old tree run `python3 -B /path/to/release/tools/prepare_wifi.py "$PWD" ../wifi-170-stage` with Python 3.9+. Inspect the generated overlay, verify both checksum lists in the correct directories and back up the originals listed in `before.sha256`. The tool writes only to a new staging directory. Retain the current image under a rollback tag and record its original tag. The upstream build pulls moving sources.
+2. In an authorized window seed `state/wifi/settings.json` with all defaults and `mode=observe` on a first install. Preserve existing settings. Apply the reviewed overlay, including `config/iptables/router-policy.sh` beside the original firewall script. Validate Compose and rebuild and recreate only `pi-dock-wifi` with `--no-deps`. Keep local operational files, credentials, DNS and terminal services intact.
 3. Check health, dashboard authentication, AP inventory and timestamps. Wait at least 120 seconds and three checks. Test **Check** on each radio. Compare with `iw dev IFACE station dump` and `hostapd_cli -i IFACE status`. Confirm active references return ARP. Observe sleep, roaming and address renewal before enabling `auto`. Test coverage first on VLAN, proxy ARP or multiple BSS networks.
-4. To suspend actions immediately select `observe` or `off`. For full rollback check the installed hashes, restore the original image tag, move aside `config/wifi`, restore the archived originals, validate and recreate the primary service with `--no-deps --no-build`. Retain the persistent state and verify local access.
+4. To suspend actions immediately select `observe` or `off`. Reset and confirm any [optional policies](NETWORK.md#optional-controls) before downgrading. For full rollback check the installed hashes, restore the original image tag, move aside `config/wifi` and `config/iptables/router-policy.sh`, retain any local additions, restore the archived originals, validate and recreate the primary service with `--no-deps --no-build`. Retain the persistent state and verify local access.
 
 ## Evidence and tests
 
@@ -115,4 +115,4 @@ Run `python3 -B -m unittest discover -s tests -v` with Python 3.11+ and Bash. Ru
 
 Run `node tests/language.cjs` to check sign-in, dashboard, preferences, theme and terminal confirmation with both server defaults.
 
-Run `node tests/live.cjs` and `node tests/insights.cjs` for the additional browser regressions. Use jq for the two resolver/collector tests. Verify `dnsmasq.sha256` in the generated stage before and after the upgrade. Preserve existing settings on 1.1, 1.3, 1.4.x and 1.5.0. Never unpack the sample tree over a configured router.
+Run `node tests/live.cjs` and `node tests/insights.cjs` for the additional browser regressions. Use jq for the two resolver/collector tests. Verify `dnsmasq.sha256` in the generated stage before and after the upgrade. Preserve existing settings on 1.1, 1.3, 1.4.x, 1.5.0 and 1.6.0. Never unpack the sample tree over a configured router.

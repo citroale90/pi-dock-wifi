@@ -768,29 +768,34 @@ class Worker:
             self.finish(name, result, [])
 
     def request(self, req):
+        # scan() and recover() publish intermediate snapshots. Only expose
+        # this request ID when its result is final.
+        self.last_request = dict(id=req["id"], result=self.perform(req))
+
+    def perform(self, req):
         name = req["iface"]
-        self.last_request = dict(id=req["id"], result="rejected")
         if (
             req["epoch"] != self.epoch
             or not 0 <= timestamp() - req["at"] <= 30
             or name not in self.views
             or self.cfg["mode"] == "off"
         ):
-            return
+            return "rejected"
         if req["action"] == "check":
             self.scan(name)
-            self.last_request["result"] = "checked"
+            return "checked"
         elif req["action"] == "recover" and self.cfg["mode"] == "auto":
             previous = radio.read_radio(name, **self.inventory_options())
             if not previous["valid"] or sorted(previous["clients"]) != req["clients"]:
-                return
+                return "rejected"
             radio.check(previous, self.cfg, deep=False)
             self.detector.inspect(previous, self.cfg, time.monotonic())
             targets = [
                 a for a, c in previous["clients"].items() if c["ip"] and c["sent"]
             ]
             if previous["valid"] and self.recover(previous, targets, True):
-                self.last_request["result"] = self.data[name]["result"]
+                return self.data[name]["result"]
+        return "rejected"
 
     def run(self):
         self.beat()

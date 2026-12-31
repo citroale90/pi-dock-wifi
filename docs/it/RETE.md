@@ -103,3 +103,41 @@ ss -lntup
 
 > [!NOTE]
 > Questi output possono contenere indirizzi e configurazioni personali: conservarli privatamente. Non usare flush generali per rimuovere o “ripulire” il progetto.
+
+## Controlli facoltativi
+
+Il supervisore Wi-Fi crea `state/wifi/router.conf` solo se manca, dal [modello commentato](../../config/wifi/router.conf.example). È l’unico file di impostazioni aggiuntivo. Per modifiche da remoto usa [la prova con conferma](DASHBOARD.md#diagnostica-di-rete). Le modifiche manuali vanno preparate a supervisore fermo e diventano operative all’avvio. Il pannello sostituisce i valori conservando ordine, commenti e spaziatura.
+
+### Regole e accesso
+
+- `profile=behind-modem` con `block` vuoto conserva il firewall attuale. I programmi che leggono o ripristinano l’intero `iptables-rules.sh` continuano a usare quel file. Il vicino [router-policy.sh](../../config/iptables/router-policy.sh) genera le sole regole facoltative. Viene incluso nell’immagine alla build. La configurazione non esegue comandi.
+- `profile=standalone` restringe INPUT e FORWARD dalle WAN indicate. `services` e `forwards` accettano eccezioni come `tcp/443,udp/51820` per il router e per il traffico dopo DNAT. Le eccezioni tornano ai controlli preesistenti. Non creano inoltri. `block` limita l’uscita dalle sorgenti IPv4 o IPv6 indicate, anche dietro un modem.
+- Le catene riservate sono `pdw17-INPUT` e `pdw17-FORWARD`. Il supervisore verifica IPv4 e IPv6 prima di applicare le modifiche con `--noflush`. A parità di regole e posizione non aggiunge salti. Mantieni la protezione perimetrale dell’host anche durante avvio e manutenzione. Dopo un ripristino esterno delle intere tabelle verifica entrambe le famiglie e l’ordine dei salti. Il supervisore non sostituisce un firewall di avvio.
+- `admin` limita il pannello alle reti specificate, oltre a loopback. Dietro proxy considera la sorgente vista da Nginx. Pi-hole ha un proprio pannello separato. Per TLS prepara `state/wifi/tls/fullchain.pem` e `privkey.pem` con chiave privata leggibile solo dal proprietario. Prova prima `https=8443`, verifica il certificato e conferma dalla nuova porta. Solo dopo prova `tls_only=yes`. Mantieni una console di recupero.
+- Per la seconda WAN servono due rotte IPv4 preesistenti con metriche superiori a 5, NAT e filtri su entrambe, `standalone`, `backup`, due sonde, intervallo 30–300 s e `failover=yes`. Tre campioni consecutivi con entrambe le sonde primarie negative e riserva raggiungibile aggiungono una sola rotta di protocollo 199, metrica 5. Riserva questa combinazione. Tre campioni positivi stabili sulla primaria la rimuovono. Le sessioni in corso possono interrompersi. Nessuna modifica al gestore di rete.
+
+### DNS e Pi-hole
+
+La soglia [di FTL](https://docs.pi-hole.net/ftldns/configfile/) vale per sorgente. Dietro dnsmasq molte richieste possono condividere lo stesso indirizzo. Confronta gli eventi `Rate-limiting` e i picchi su 60 s prima di modificare `dns.rateLimit.count`. Il Compose mostra un esempio commentato di 1.500/60. Valori a zero disattivano la protezione. Le variabili `FTLCONF_` hanno priorità sul TOML alla ricreazione. Evita `FTLCONF_dns_upstreamsTimeout`, sconosciuta a FTL 6.9.
+
+`podman exec pihole pihole api config/dns/rateLimit` verifica la soglia attiva. Prova query UDP e TCP sulla 53 e sulla 15353. Un [REFUSED](https://docs.pi-hole.net/database/query-database/) può avere più cause. Confronta gli orari con gli errori a monte. Con [ascolto su tutte le interfacce](https://docs.pi-hole.net/ftldns/interfaces/) limita l’accesso DNS e web alle reti autorizzate anche in IPv6.
+
+### Profili su copie
+
+`tools/profile.py` genera un file privato separato. Rifiuta una destinazione diversa già esistente e lascia invariata una copia identica. Esegui i comandi su file locali e confronta le differenze prima di installarli. Non pubblicare né i file né il diff.
+
+```bash
+umask 077
+python3 tools/profile.py transition config/hostapd/hostapd_46w.conf.template ../radio.candidate
+python3 tools/profile.py ipv6 config/dhcp/dnsmasq.conf ../dnsmasq.candidate
+```
+
+- `transition` propone WPA2/SAE con PMF richiesto per SAE. `wpa3` richiede SAE e PMF. `roaming` abilita segnalazioni 802.11k/v. `ft-psk` propone FT per PSK. Verifica dominio di mobilità, ID NAS univoci e compatibilità di tutti i client. Le nuove build pubbliche compilano WNM e FT. Su immagini precedenti verifica il binario. Il profilo non popola automaticamente la lista dei vicini.
+- `enterprise --radius 192.0.2.1` usa un RADIUS esterno. Fornisci `auth_server_shared_secret` in una copia privata con espansione locale corretta, verifica l’identità del server EAP sui dispositivi e gestisci gli eventuali vincoli WPS e delle variabili d’avvio. Il file generato resta sensibile.
+- `ipv6` prepara annunci RA e DHCPv6 stateless sul bridge di dnsmasq. La delega DHCPv6-PD, l’assegnazione di una /64 al bridge, inoltro e filtro IPv6 spettano al gestore dell’host. Verifica la sintassi con `dnsmasq --test --conf-file=FILE`. Evita più servizi RA sulla stessa LAN.
+
+### Copie e metriche
+
+Conserva una copia privata di configurazioni, stato e immagine prima della manutenzione. Per la parte statica usa `umask 077` e `tar -cf ../router-config.tar config .env docker-compose.yml Dockerfile` con un nome libero, poi verifica con `tar -tf`. Ripristina prima in una directory vuota. I dati Pi-hole e lo stato persistente richiedono copie coerenti separate. Segui la [procedura selettiva](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) per aggiornare solo il router.
+
+`podman exec pi-dock-wifi python3 -EB /opt/pi-dock-wifi/wifi/diagnostics.py` emette l’ultimo campione in formato Prometheus senza indirizzi, client o chiavi. Un raccoglitore già presente può scrivere l’output su un file temporaneo e rinominarlo in `pdw.prom` per node_exporter. Con un agente SNMPv3 esistente usa `extend` su uno script locale in sola lettura del file. Tieni il socket dei container fuori dall’agente. Controlla `pdw_sample_timestamp_seconds` prima di usare i valori.

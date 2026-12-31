@@ -413,6 +413,15 @@ class Rig(unittest.TestCase):
         self.assertEqual(self.ops[-1][1], "enable")
         self.assertEqual(self.w.history[0]["reason"], "manual")
 
+    def test_manual_result_only_published_after_scan(self):
+        self.ticks(1)
+        request = dict(iface=HIGH, id="test", at=self.clock + self.t, epoch=self.w.epoch, action="check")
+        with patch.object(self.w, "scan", side_effect=lambda _: self.assertIsNone(self.w.last_request)):
+            self.w.request(request)
+        self.assertEqual(self.w.last_request, dict(id="test", result="checked"))
+        self.w.request(dict(request, id="old", at=request["at"]-60))
+        self.assertEqual(self.w.last_request, dict(id="old", result="rejected"))
+
     def test_manual_check_never_cycles(self):
         self.ticks(3)
         self.w.request(

@@ -1,0 +1,16 @@
+.pdw-path { grid-column:1/-1; min-width:0; border-top:1px solid var(--border); padding:12px 2px 2px; color:var(--text); font-size:.86rem }
+.pdw-path summary { cursor:pointer; padding:6px 0; font-weight:600 }
+.pdw-path summary small { margin-left:12px; font-weight:400 }
+.pdw-path-grid,.pdw-path-form { display:grid; gap:9px; margin:10px 0; grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)) }
+.pdw-path-grid div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:9px }
+.pdw-path-grid b { font-size:.78rem;color:var(--text-muted) }
+.pdw-path-grid [data-state=ok] b {color:var(--accent)}
+.pdw-path-grid [data-state=warn] b {color:var(--danger)}
+.pdw-path-form {grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:12px}
+.pdw-path-form strong,.pdw-path-form small {grid-column:1/-1}
+.pdw-path-form strong {margin-top:5px}
+.pdw-path-form label {min-width:0;display:grid;gap:4px}
+.pdw-path-form input,.pdw-path-form select {background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;font:inherit;width:100%;min-width:0;padding:9px;box-sizing:border-box}
+.pdw-path .pdw-line {line-height:1.75;overflow-wrap:anywhere}
+.pdw-path [hidden] {display:none!important}
+.pdw-path .pdw-controls button {min-height:36px}

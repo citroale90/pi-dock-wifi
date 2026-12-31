@@ -4,6 +4,7 @@ import json
 import re
 import statistics
 import unicodedata
+import datetime
 from pathlib import Path
 
 import radio
@@ -266,11 +267,31 @@ def safe_load(path):
     return {}
 
 
+def usage(history, current, previous, now, days, valid):
+    # AP counters, never sum the repeater children or guess a missed interval.
+    if not days:
+        return {}
+    cutoff = datetime.date.fromtimestamp(now) - datetime.timedelta(days=days - 1)
+    today = str(datetime.date.fromtimestamp(now))
+    rows = {k: v for k, v in history.items() if str(cutoff) <= k <= today}
+    if (
+        valid
+        and current.get("iface") == previous.get("iface")
+        and (current.get("age") or 0) >= (previous.get("age") or 0)
+    ):
+        pair = [delta(current, previous, k) for k in ("rx_bytes", "tx_bytes")]
+        if None not in pair:
+            rows[today] = [a + b for a, b in zip(rows.get(today, [0, 0]), pair)]
+    return rows
+
+
 def filtered(data, days, now):
     cutoff = now - days * DAY
     return dict(
         known={
-            key: v
+            key: dict(v, usage=usage(v.get("usage", {}), {}, {}, now, days, False))
+            if "usage" in v
+            else v
             for key, v in data.get("known", {}).items()
             if days and cutoff <= v["seen"] <= now
         },
@@ -480,6 +501,14 @@ class Recorder:
                 online=True,
                 signal=hist,
                 hostname=old.get("hostname", ""),
+                usage=usage(
+                    old.get("usage", {}),
+                    p,
+                    self.devices.get(mac, {}),
+                    now,
+                    self.days,
+                    seconds and complete,
+                ),
             )
         if not complete or duplicate:
             self.absent.clear()

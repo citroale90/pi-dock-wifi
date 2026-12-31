@@ -17,6 +17,7 @@ COPY config/wifi/ /opt/pi-dock-wifi/wifi/
 RUN cd /opt/pi-dock-wifi/wifi && \\
     install -m 755 wifi.sh /var/www/status/cgi-bin/wifi.sh && \\
     install -m 644 language.js language.css wifi-watch.js wifi-watch.css router-live.js router-live.css insights.js insights.css /var/www/status/ && python3 -EB install.py
+COPY config/iptables/router-policy.sh /opt/pi-dock-wifi/wifi/router-policy.sh
 """
 CHANGE = """        if [[ -d /run/pi-dock-wifi/wifi ]]; then touch /run/pi-dock-wifi/wifi/changed; fi"""
 START = """    if [[ -r /opt/pi-dock-wifi/wifi/supervise.sh ]]; then
@@ -233,23 +234,26 @@ def overlay(root):
     if docker.count("/tmp/hostapd_ctl.lock") < 2:
         raise ValueError("Missing shared Wi-Fi lock")
     if "wifi-watch.js" in docker:
-        if (root / "config/wifi/repeater.py").exists():
-            raise ValueError(
-                "Direct repeater support already integrated or file name in use"
-            )
+        if (root / "config/wifi/router.py").exists():
+            raise ValueError("Router controls already integrated or file name in use")
         result["config/entrypoint.sh"] = supervised(get("config/entrypoint.sh"))
         if "language.js language.css wifi-watch.js" in docker:
             compose = get("docker-compose.yml")
             if (
-                not docker.endswith(IMAGE)
+                not (
+                    docker.endswith(IMAGE)
+                    or docker.endswith(IMAGE.rsplit("COPY config/iptables/", 1)[0])
+                )
                 or MOUNT not in compose
                 or "|wifi)" not in docker
             ):
                 raise ValueError("Check custom 1.4/1.5 image or Wi-Fi mount")
+            if not docker.endswith(IMAGE):
+                result["Dockerfile"] = docker + IMAGE.splitlines(keepends=True)[-1]
             updated = compose
-            for version in ("1.4.0", "1.4.1", "1.5.0"):
+            for version in ("1.4.0", "1.4.1", "1.5.0", "1.6.0"):
                 updated = updated.replace(
-                    f"image: pi-dock-wifi:{version}\n", "image: pi-dock-wifi:1.6.0\n"
+                    f"image: pi-dock-wifi:{version}\n", "image: pi-dock-wifi:1.7.0\n"
                 )
             if updated != compose:
                 result["docker-compose.yml"] = updated
@@ -266,14 +270,14 @@ def overlay(root):
         tail = docker[target:]
         if "insights.js" in docker:
             expected = IMAGE.lstrip().replace("language.js language.css ", "")
-            if tail != expected:
+            if tail not in (expected, expected.rsplit("COPY config/iptables/", 1)[0]):
                 raise ValueError("Custom image steps, manual merge required")
             result["Dockerfile"] = docker[:target] + IMAGE.lstrip()
             if (root / "i18n/en").exists():
                 result["i18n/en/index.html"] = get("i18n/en/index.html")
             compose = get("docker-compose.yml")
             newer = compose.replace(
-                "image: pi-dock-wifi:1.3.0\n", "image: pi-dock-wifi:1.6.0\n"
+                "image: pi-dock-wifi:1.3.0\n", "image: pi-dock-wifi:1.7.0\n"
             )
             if newer != compose:
                 result["docker-compose.yml"] = newer
@@ -285,7 +289,7 @@ def overlay(root):
             result["i18n/en/index.html"] = html(get("i18n/en/index.html"))
         compose = get("docker-compose.yml")
         updated = compose.replace(
-            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.6.0\n"
+            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.7.0\n"
         )
         if updated != compose:
             result["docker-compose.yml"] = updated
@@ -339,7 +343,7 @@ def overlay(root):
     mount = "    - ./state/uplink:/var/lib/pi-dock-wifi/uplink"
     compose = edit(compose, mount, mount + "\n" + MOUNT)
     result["docker-compose.yml"] = compose.replace(
-        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.6.0\n"
+        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.7.0\n"
     )
     return with_languages(root, result)
 
@@ -351,6 +355,9 @@ def build(root, dest):
         for name in files
     ):
         raise ValueError("Unexpected configuration target")
+    policy = root / "config/iptables/router-policy.sh"
+    if policy.is_symlink() or policy.exists() or policy.parent.is_symlink():
+        raise ValueError("Check existing optional firewall policy path")
     old = root / "config/wifi"
     if (
         old.is_symlink()
@@ -388,6 +395,11 @@ def build(root, dest):
             + "  config/dhcp/dnsmasq.conf\n"
         )
     (dest / "before.sha256").write_text("\n".join(checksum) + "\n")
+    (dest / "overlay/config/iptables").mkdir(exist_ok=True, parents=True)
+    shutil.copyfile(
+        ROOT / "config/iptables/router-policy.sh",
+        dest / "overlay/config/iptables/router-policy.sh",
+    )
     shutil.copytree(
         ROOT / "config/wifi",
         dest / "overlay/config/wifi",
@@ -401,7 +413,7 @@ def build(root, dest):
         if p.is_file()
     ]
     (dest / "after.sha256").write_text("\n".join(after) + "\n")
-    print("Prepared only:", ", ".join(files), "and config/wifi/")
+    print("Prepared only:", ", ".join(files), "and config/wifi/, config/iptables/router-policy.sh")
 
 
 if __name__ == "__main__":

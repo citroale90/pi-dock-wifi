@@ -386,7 +386,7 @@ CONFIG_IPV6=y
 
 # IEEE Std 802.11r-2008 (Fast BSS Transition)
 # Traduzione / Translation: IEEE 802.11r-2008, transizione rapida fra BSS
-#CONFIG_IEEE80211R=y
+CONFIG_IEEE80211R=y
 
 # Use the hostapd's IEEE 802.11 authentication (ACL), but without
 # the IEEE 802.11 Management capability (e.g., FreeBSD/net80211)
@@ -397,7 +397,7 @@ CONFIG_IPV6=y
 # Wireless Network Management (IEEE Std 802.11v-2011)
 # Note: This is experimental and not complete implementation.
 # Traduzione / Translation: Gestione della rete wireless IEEE 802.11v-2011; implementazione sperimentale e incompleta
-#CONFIG_WNM=y
+CONFIG_WNM=y
 
 # IEEE 802.11ac (Very High Throughput) support
 # Traduzione / Translation: Supporto IEEE 802.11ac, Very High Throughput
@@ -2003,6 +2003,7 @@ async function logoutDashboard() {
   <script>
   (function(){
     // Solo se siamo su un IP numerico | IT/EN: Only when the current hostname is a numeric IP address
+    if(window.location.protocol !== 'http:') return;
     if(!/^(\d+\.){3}\d+$/.test(window.location.hostname)) return;
     
     // Se abbiamo già testato in questa sessione, non riprovare | IT/EN: Do not retry if this session has already checked
@@ -3001,3 +3002,4 @@ COPY config/wifi/ /opt/pi-dock-wifi/wifi/
 RUN cd /opt/pi-dock-wifi/wifi && \
     install -m 755 wifi.sh /var/www/status/cgi-bin/wifi.sh && \
     install -m 644 language.js language.css wifi-watch.js wifi-watch.css router-live.js router-live.css insights.js insights.css /var/www/status/ && python3 -EB install.py
+COPY config/iptables/router-policy.sh /opt/pi-dock-wifi/wifi/router-policy.sh

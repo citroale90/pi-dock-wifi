@@ -10,14 +10,24 @@ services:
   # Traduzione / Translation: PI-DOCK-WIFI: NETWORK AND ACCESS POINT
   # ────────────────────────────────────────────────────────────────────
   pi-dock-wifi:
-    image: pi-dock-wifi:1.6.0
+    image: pi-dock-wifi:1.7.0
     pull_policy: never  # Immagine locale: si aggiorna tramite build. | EN: Local image; update it with a build.
     build: .
     container_name: pi-dock-wifi
     restart: always
-    env_file:
-    - .env
     environment:
+    # Passa al router solo le variabili necessarie. Le credenziali SSH
+    # restano nel terminale. Pi-hole richiede la password per le statistiche.
+    # Limit SSH credentials to the terminal. The router queries Pi-hole.
+    - WPA_PASSPHRASE1=${WPA_PASSPHRASE1:?Set in .env}
+    - WPA_PASSPHRASE2=${WPA_PASSPHRASE2:?Set in .env}
+    - WPS_UUID=${WPS_UUID:?Set in .env}
+    - PIHOLE_PASSWORD=${PIHOLE_PASSWORD:?Set in .env}
+    - TRUSTED_PROXY_IP=${TRUSTED_PROXY_IP:-}
+    - EXTRA_ROUTES=${EXTRA_ROUTES:-}
+    - ISOLATED_DEVICE_1_IP=${ISOLATED_DEVICE_1_IP:-}
+    - ISOLATED_DEVICE_2_IP=${ISOLATED_DEVICE_2_IP:-}
+
     - CONFIG_FILES=/etc/hostapd/hostapd_46w.conf /etc/hostapd/hostapd_56w.conf
     - AP_INTERFACE1=wlan0
     - AP_INTERFACE2=wlan1
@@ -70,8 +80,6 @@ services:
   # Traduzione / Translation: PI-HOLE: DNS AND FILTERING
   # ────────────────────────────────────────────────────────────────────
   pihole:
-    env_file:
-    - .env
     container_name: pihole
     image: docker.io/pihole/pihole:2026.11.0
     network_mode: host
@@ -79,7 +87,13 @@ services:
       TZ: Europe/Rome
       FTLCONF_dns_listeningMode: all
       FTLCONF_dns_port: 15353
-      FTLCONF_dns_upstreamsTimeout: 2
+
+      # Limite per sorgente. I client dietro dnsmasq condividono la soglia.
+      # Per-source limit. Clients behind dnsmasq share one allowance.
+      # Attivare solo se necessario / Uncomment only if needed.
+      # FTLCONF_dns_rateLimit_count: "1500"
+      # FTLCONF_dns_rateLimit_interval: "60"
+
       FTLCONF_webserver_domain: ${LOCAL_DOMAIN:-home.arpa}
       FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD:?Set in .env}
       FTLCONF_webserver_port: 8090o,[::]:8090o
@@ -102,10 +116,13 @@ services:
   ttyd:
     image: pi-dock-wifi-ttyd:1.7.7
     pull_policy: never  # Immagine locale: si aggiorna tramite build. | EN: Local image; update it with a build.
-    env_file:
-    - .env
     build: ./services/ttyd
     container_name: ttyd
+    environment:
+      APP_LANGUAGE: ${APP_LANGUAGE:-it}
+      SSH_USER: ${SSH_USER:-pi}
+      SSH_HOST: ${SSH_HOST:-127.0.0.1}
+      SSH_PASSWORD: ${SSH_PASSWORD:?Set in .env}
     volumes:
     - ./config/ttyd/sshconnect:/usr/local/bin/sshconnect:ro
     - ./config/ttyd/start-ttyd:/usr/local/bin/start-ttyd:ro

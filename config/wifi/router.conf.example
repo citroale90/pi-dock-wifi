@@ -1,0 +1,102 @@
+# ==============================================================================
+# PI-DOCK-WIFI — CONTROLLO DEL ROUTER
+# Router controls · Version 1.7
+# ==============================================================================
+#
+# Copia attiva     state/wifi/router.conf
+# Active copy      state/wifi/router.conf
+#
+# Lascia le impostazioni originali nei rispettivi file. Questa pagina aggiunge
+# solo i controlli facoltativi. Per le modifiche a distanza usa la dashboard.
+# Keep the original settings in their own files. Use the dashboard when remote.
+# Non inserire password, certificati o chiavi in questo file.
+# Never put passwords, certificates or keys in this file.
+
+
+# ==============================================================================
+# 1. FIREWALL — REGOLE AGGIUNTIVE / ADDITIONAL RULES
+# ==============================================================================
+
+# behind-modem    Conserva il filtro esistente, con firewall a monte.
+#                 Keep the existing rules behind a perimeter firewall.
+#
+# standalone      Blocca le nuove connessioni in ingresso dalla WAN.
+#                 Block new inbound connections from the WAN.
+#                 Verificare prima accesso remoto, inoltri e firewall dell'host.
+#                 Check remote access, forwarding and the host firewall first.
+profile=behind-modem
+
+# Eccezioni WAN in ingresso al router, separate da virgole.
+# Exceptions for the router itself. Existing host policies still apply.
+# Esempio / Example    services=tcp/443,udp/51820
+services=
+
+# Eccezioni verso la LAN dopo il DNAT. Non crea port forwarding.
+# Exceptions towards the LAN after DNAT. Does not create port forwards.
+# Esempio / Example    forwards=tcp/443
+forwards=
+
+# Sorgenti a cui negare l'uscita verso la WAN. Indicare reti o singoli IP.
+# Block outbound Internet access from these networks or individual IPs.
+# Esempio / Example    block=192.0.2.25,2001:db8:20::/64
+block=
+
+
+# ==============================================================================
+# 2. ACCESSO AL PANNELLO / DASHBOARD ACCESS
+# ==============================================================================
+
+# Elenco vuoto    Mantiene l'accesso attuale. Loopback sempre consentito.
+# Empty list      Keep current access. Loopback is always allowed.
+# Con un reverse proxy includere anche il suo indirizzo sorgente.
+# When using a reverse proxy include its source address.
+# Esempio / Example    admin=192.0.2.0/24,2001:db8:10::/64
+admin=
+
+# Porta HTTPS aggiuntiva. Zero mantiene il listener HTTP esistente.
+# Additional TLS port. Zero leaves the existing HTTP listener alone.
+# Preparare prima fullchain.pem e privkey.pem in state/wifi/tls/.
+# Provide fullchain.pem and privkey.pem in state/wifi/tls/ first.
+# Esempio / Example    https=8443
+https=0
+
+# yes    Limita l'HTTP a loopback. Richiede HTTPS già funzionante.
+#        Restrict plain HTTP to loopback. Requires working HTTPS.
+tls_only=no
+
+
+# ==============================================================================
+# 3. DIAGNOSTICA / DIAGNOSTICS
+# ==============================================================================
+
+# Controlli locali ogni 60 secondi. Zero disattiva la raccolta.
+# Local checks every 60 seconds. Set to zero to disable sampling.
+interval=60
+
+# Per impostazione predefinita nessuna sonda verso Internet.
+# No external probes by default. Use one or two IPs you trust for ICMP.
+# Esempio / Example    probes=192.0.2.10,192.0.2.11
+probes=
+
+# Nome da risolvere tramite il DNS locale e Pi-hole, se configurato.
+# Optional name to resolve through local DNS and Pi-hole. Empty uses a
+# local DNS protocol check without an external query.
+# Esempio / Example    lookup=example.org
+lookup=
+
+# API di stato del modem sulla LAN. Solo GET sul gateway IPv4 corrente.
+# Optional modem status endpoint. GET on the current IPv4 gateway only.
+# Formato / Format    port/path    JSON {"online":true} or {"online":false}
+# Esempio / Example    modem=8080/status
+modem=
+
+# Seconda uscita già configurata sull'host. Lasciare vuoto con una sola WAN.
+# Optional secondary uplink configured on the host. Empty for one WAN.
+# Esempio / Example    backup=eth1
+backup=
+
+# Usare la seconda uscita solo dopo tre errori consecutivi e verifica positiva
+# dell'altra linea. Richiede due sonde, profilo WAN e rotte su entrambe.
+# Fail over after three failures and a positive secondary check.
+# Requires two probes, two routes and a protected WAN profile.
+failover=no

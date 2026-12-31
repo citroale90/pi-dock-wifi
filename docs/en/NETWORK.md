@@ -92,3 +92,41 @@ ss -lntup
 
 > [!NOTE]
 > Keep diagnostic output private. Never globally flush host rules just to remove or clean this project.
+
+## Optional controls
+
+The Wi-Fi supervisor creates `state/wifi/router.conf` from the [commented template](../../config/wifi/router.conf.example) only when missing. This is the single extra settings file. Use the [confirmation window](DASHBOARD.md#network-diagnostics) for remote changes. Prepare manual edits while the supervisor is stopped. They take effect at startup. The dashboard updates values in place and preserves order, comments and spacing.
+
+### Rules and access
+
+- `profile=behind-modem` with an empty `block` keeps the existing firewall. Tools that read or restore all of `iptables-rules.sh` can keep using it. The adjacent [router-policy.sh](../../config/iptables/router-policy.sh) generates only optional rules. The image includes it at build time. Configuration values never run as commands.
+- `profile=standalone` restricts INPUT and FORWARD from the specified uplinks. `services` and `forwards` take exceptions such as `tcp/443,udp/51820` for the router and post-DNAT traffic respectively. Exceptions return to existing checks and create no forwards. `block` restricts outbound access from the listed IPv4 or IPv6 sources in either profile.
+- Reserve `pdw17-INPUT` and `pdw17-FORWARD`. The supervisor tests both address families before applying updates with `--noflush`. Identical rules in the same position add no jumps. Keep host perimeter protection active throughout boot and maintenance. After an external full table restore verify both address families and jump order. The supervisor starts after initial network setup.
+- `admin` restricts dashboard access to listed networks and loopback. Account for the source Nginx sees behind a proxy. Pi-hole has a separate admin interface. For TLS provide `state/wifi/tls/fullchain.pem` and `privkey.pem` with an owner-only private key. Try `https=8443`, verify the certificate and confirm on the new port before trying `tls_only=yes`. Keep a recovery console available.
+- Secondary WAN requires existing default IPv4 routes with metrics above 5, NAT and firewall coverage on both links, `standalone`, `backup`, two probes, a 30–300 s interval and `failover=yes`. Three consecutive samples with both primary probes failing and the backup reachable add one route using protocol 199 and metric 5. Reserve this combination. Three stable positive primary samples remove that route. Existing sessions may drop. Host network management remains unchanged.
+
+### DNS and Pi-hole
+
+[FTL rate limiting](https://docs.pi-hole.net/ftldns/configfile/) applies per source. Many clients can share one source behind dnsmasq. Check `Rate-limiting` events and 60 s peaks before adjusting `dns.rateLimit.count`. Compose includes a commented 1,500/60 example. Zero values disable protection. `FTLCONF_` variables override TOML when recreating the container. Avoid `FTLCONF_dns_upstreamsTimeout`, which FTL 6.9 does not recognize.
+
+Use `podman exec pihole pihole api config/dns/rateLimit` to check the running limit. Test UDP and TCP on ports 53 and 15353. A [REFUSED](https://docs.pi-hole.net/database/query-database/) reply has several possible causes. Compare timestamps with upstream errors. When [listening on every interface](https://docs.pi-hole.net/ftldns/interfaces/), restrict DNS and web access to authorized networks including IPv6.
+
+### Offline profiles
+
+`tools/profile.py` writes a private candidate file. It refuses to overwrite a different file and leaves identical output unchanged. Compare locally before installing. Keep the files and diffs private.
+
+```bash
+umask 077
+python3 tools/profile.py transition config/hostapd/hostapd_46w.conf.template ../radio.candidate
+python3 tools/profile.py ipv6 config/dhcp/dnsmasq.conf ../dnsmasq.candidate
+```
+
+- `transition` proposes WPA2/SAE with PMF required for SAE. `wpa3` requires SAE and PMF. `roaming` enables 802.11k/v reporting and transition support. `ft-psk` proposes FT for PSK. Verify the mobility domain, unique NAS IDs and station compatibility. New public builds compile WNM and FT. Check the binary on older images. Neighbor lists require separate provisioning.
+- `enterprise --radius 192.0.2.1` uses an external RADIUS server. Provide `auth_server_shared_secret` in a private copy with correct local expansion, validate EAP server identity on the clients and check WPS and startup variable requirements. The result remains sensitive.
+- `ipv6` prepares RA and stateless DHCPv6 on the dnsmasq bridge. Host networking must provide DHCPv6-PD, a delegated /64 on the bridge, forwarding and IPv6 filtering. Check the syntax with `dnsmasq --test --conf-file=FILE`. Avoid running multiple RA services on one LAN.
+
+### Backups and metrics
+
+Keep private backups of settings, state and the previous image before maintenance. For static files use `umask 077` and `tar -cf ../router-config.tar config .env docker-compose.yml Dockerfile` with an unused name. Verify with `tar -tf`. Restore into an empty directory first. Back up persistent state and Pi-hole data separately for consistency. See [selective upgrade](WATCHDOG.md#update-verification-and-rollback).
+
+`podman exec pi-dock-wifi python3 -EB /opt/pi-dock-wifi/wifi/diagnostics.py` prints the latest sample in Prometheus text format without addresses, clients or keys. An existing collector can write a temporary file and rename it to `pdw.prom` for node_exporter. With an existing SNMPv3 agent, use `extend` to run a local read-only file reader. Keep container sockets away from the agent. Check `pdw_sample_timestamp_seconds` before using a sample.

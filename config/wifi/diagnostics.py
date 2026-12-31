@@ -1,0 +1,326 @@
+"""Small independent probes. No dependency on clients, Internet or a particular modem."""
+
+import concurrent.futures
+import http.client
+import json
+import os
+import ipaddress
+import re
+import statistics
+import subprocess
+import time
+from pathlib import Path
+
+import network
+from router import Control
+from storage import IFACE, Store, atomic, read
+
+ERRORS = (
+    OSError,
+    ValueError,
+    KeyError,
+    TypeError,
+    IndexError,
+    subprocess.SubprocessError,
+    StopIteration,
+    http.client.HTTPException,
+)
+
+
+def maybe(fn, *args):
+    try:
+        return fn(*args)
+    except ERRORS:
+        return None
+
+
+def ping(dev, address):
+    if not address or not dev:
+        return None
+    proc = subprocess.run(
+        ["ping", "-n", "-I", dev, "-c1", "-W1", str(ipaddress.IPv4Address(address))],
+        capture_output=True,
+        text=True,
+        timeout=2,
+        env={"LC_ALL": "C", "PATH": os.defpath},
+    )
+    if proc.returncode == 1:
+        return False
+    if proc.returncode:
+        return None
+    match = re.search(r"time[=<]([\d.]+)", proc.stdout)
+    return round(float(match[1]), 2) if match else None
+
+
+def reachable(value):
+    return value is not None and value is not False
+
+
+def probe(dev, targets):
+    if not dev or not targets:
+        return None, None
+    readings = [maybe(ping, dev, address) for address in targets.split(",")]
+    ok = [n for n in readings if reachable(n)]
+    if ok:
+        return True, min(ok)
+    return (False if all(n is False for n in readings) else None), None
+
+
+def dns(ip, port, host):
+    if not ip:
+        return None
+    result = network.run(
+        "dig",
+        "+time=1",
+        "+tries=1",
+        "+noall",
+        "+comments",
+        "+answer",
+        "@" + ip,
+        "-p",
+        str(port),
+        host or "localhost.",
+        "A",
+    )
+    if "status: NOERROR," not in result:
+        return False
+    return bool(re.search(r"\sIN\s+A\s+\d", result))
+
+
+def modem(gateway, endpoint):
+    if not gateway or not endpoint or not ipaddress.IPv4Address(gateway).is_private:
+        return None
+    port, path = endpoint.split("/", 1)
+    conn = http.client.HTTPConnection(gateway, int(port), timeout=2)
+    try:
+        conn.request("GET", "/" + path, headers={"Accept": "application/json"})
+        resp = conn.getresponse()
+        if resp.status != 200:
+            return False if resp.status == 503 else None
+        obj = json.loads(resp.read(8193))
+        if isinstance(obj, dict):
+            status = obj.get("online", obj.get("ok") if path == "healthz" else None)
+            if type(status) is bool:
+                return status
+    finally:
+        conn.close()
+    return None
+
+
+def local_address(dev):
+    interfaces = json.loads(network.run("ip", "-j", "-4", "addr", "show", "dev", dev))
+    return next(
+        row["local"] for row in interfaces[0]["addr_info"] if row["scope"] == "global"
+    )
+
+
+def dhcp():
+    return "dnsmasq" in network.run("ss", "-H", "-lunp", "sport = :67")
+
+
+def usage():
+    root = Path("/proc/sys/net/netfilter")
+    return round(
+        100
+        * int((root / "nf_conntrack_count").read_text())
+        / max(1, int((root / "nf_conntrack_max").read_text())),
+        1,
+    )
+
+
+def channels(series, now):
+    rows = {}
+    for dev, history in series.items():
+        valid = [
+            p
+            for p in history
+            if 0 <= now - p["at"] <= 600 and p.get("busy") is not None
+        ]
+        if len(valid) < 3:
+            continue
+        freq = valid[-1]["freq"]
+        items = [p for p in valid if p["freq"] == freq]
+        if len(items) < 3:
+            continue
+        busy = round(statistics.median(p["busy"] for p in items), 1)
+        rows[dev] = dict(freq=freq, busy=busy, samples=len(items), crowded=busy >= 75)
+    return rows
+
+
+def sample(store, c, prior):
+    now = int(time.time())
+    status = read(store.status, {})
+    radios = status.get("radios", {})
+    live = read(store.run / "observations.json", {})
+    main = os.getenv("INTERNET")
+    routes = maybe(network.routes) or []
+    gw = next(
+        (
+            r.get("gateway")
+            for r in routes
+            if r.get("dev") == main and not network.owned(r, main)
+        ),
+        None,
+    )
+    br = next((r.get("bridge") for r in radios.values() if r.get("bridge")), None)
+    if not (br and IFACE.fullmatch(br)):
+        br = None
+    ip = maybe(local_address, br) if br else None
+    pihole = None
+    config = maybe(Path("/etc/dnsmasq.conf").read_text) or ""
+    if ip and re.search(
+        r"(?m)^\s*server\s*=\s*(?:" + re.escape(ip) + r"|127\.0\.0\.1)#15353\b", config
+    ):
+        pihole = ip if ip + "#15353" in config else "127.0.0.1"
+    with concurrent.futures.ThreadPoolExecutor(5) as pool:
+        tasks = [
+            pool.submit(maybe, *args)
+            for args in (
+                (probe, main, c["probes"]),
+                (probe, c["backup"], c["probes"]),
+                (ping, main, gw),
+                (dns, ip, 53, c["lookup"]),
+                (dns, pihole, 15353, c["lookup"]),
+                (modem, gw, c["modem"]),
+            )
+        ]
+        primary, secondary, rtt, resolver, filter_dns, api = [t.result() for t in tasks]
+    internet, latency = primary or (None, None)
+    alternate = (secondary or (None, None))[0]
+    stats = Path("/sys/class/net") / str(main) / "statistics"
+    total = sum(
+        maybe(lambda path: int(path.read_text()), stats / name) or 0
+        for name in ("tx_bytes", "rx_bytes")
+    )
+    elapsed = now - prior.get("at", now)
+    rate = (
+        (total - prior.get("bytes", total)) * 8 / elapsed / 1e6
+        if 0 < elapsed <= 2 * int(c["interval"])
+        else -1
+    )
+    recent = [p for p in prior.get("trend", []) if 0 <= now - p[0] < 3600]
+    if latency is not None and rate >= 0:
+        recent.append([now, round(rate, 3), latency])
+    lows = [p[2] for p in recent if p[1] < 1]
+    highs = [p[2] for p in recent if p[1] >= 5]
+    extra = (
+        round(statistics.median(highs) - statistics.median(lows), 1)
+        if min(len(lows), len(highs)) >= 3
+        else None
+    )
+    fresh = (
+        0 <= now - status.get("at", 0) <= max(105, store.config()["interval"] * 2 + 30)
+    )
+    checks = dict(
+        wifi=all(
+            r.get("state") == "ENABLED" and r.get("phase") == "HEALTHY"
+            for r in radios.values()
+        )
+        if fresh and radios
+        else None,
+        bridge=bool(ip)
+        and (Path("/sys/class/net") / br / "operstate").read_text().strip() == "up"
+        if br
+        else None,
+        dhcp=maybe(dhcp),
+        dns=resolver,
+        pihole=filter_dns,
+        route=bool(gw),
+        gateway=None if rtt is None else reachable(rtt),
+        modem=api,
+        internet=internet,
+        secondary=alternate,
+    )
+    return dict(
+        at=now,
+        checks=checks,
+        latency=latency,
+        gateway_ms=rtt,
+        extra=extra,
+        rate=round(rate, 2) if rate >= 0 else None,
+        bytes=total,
+        trend=recent[-120:],
+        conntrack=maybe(usage),
+        channels=channels(live.get("series", {}), now),
+        fallback=any(network.owned(r, c["backup"]) for r in routes),
+    )
+
+
+def metrics(d):
+    yield "pdw_sample_timestamp_seconds " + str(int(d.get("at", 0)))
+    for k, v in d.get("checks", {}).items():
+        if type(v) is bool and re.fullmatch("[a-z_]+", k):
+            yield 'pdw_check{check="' + k + '"} ' + str(int(v))
+    for k in ("conntrack", "latency", "gateway_ms", "rate", "extra"):
+        if type(d.get(k)) in (int, float):
+            yield f"pdw_{k} {d[k]}"
+
+
+class Monitor:
+    """Driven by the existing supervisor heartbeat. Probes never delay a rollback."""
+
+    def __init__(self):
+        self.control = Control(Store())
+        self.path = self.control.store.run / "path.json"
+        self.alive = self.control.store.run / "router-alive.json"
+        self.last = self.job = None
+        self.due = self.beat = self.retry = 0
+        self.streak = {}
+        self.pool = concurrent.futures.ThreadPoolExecutor(1)
+
+    def poll(self):
+        now = time.monotonic()
+        if now < self.retry:
+            return
+        try:
+            ctl = self.control
+            if not self.beat or ctl.pending.exists():
+                ctl.tick(network.change, first=not self.beat)
+            if not self.beat or now - self.beat >= 10:
+                atomic(self.alive, {"at": int(time.time())})
+                self.beat = now
+            c = ctl.active
+            if ctl.pending.exists() or not c:
+                self.streak.clear()
+                return
+            if self.job and self.job.done():
+                done, self.job = self.job, None
+                if c == self.last:
+                    result = done.result()
+                    atomic(self.path, result)
+                    if c["failover"] == "yes":
+                        from storage import lock
+
+                        with lock(ctl.mutex):
+                            if not ctl.pending.exists():
+                                checks = result["checks"]
+                                network.switch(
+                                    c,
+                                    checks["internet"],
+                                    checks["secondary"],
+                                    self.streak,
+                                )
+            if c != self.last and not self.job:
+                self.path.unlink(missing_ok=True)
+                self.last = c
+                self.due = 0
+                self.streak.clear()
+            if now >= self.due and not self.job and int(c["interval"]):
+                self.due = now + int(c["interval"])
+                self.job = self.pool.submit(sample, ctl.store, c, read(self.path, {}))
+        except BlockingIOError:
+            pass
+        except Exception:
+            self.streak.clear()
+            self.retry = now + 5
+            print("[router] control or diagnostic unavailable, retrying", flush=True)
+
+    def close(self):
+        self.pool.shutdown(wait=False)
+        self.alive.unlink(missing_ok=True)
+        if self.control.pending.exists():
+            self.control.tick(network.change, stop=True)
+
+
+if __name__ == "__main__":
+    print("\n".join(metrics(read(Store().run / "path.json", {}))))

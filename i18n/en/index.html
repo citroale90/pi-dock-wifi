@@ -37,6 +37,7 @@ async function logoutDashboard() {
   <script>
   (function(){
     // Solo se siamo su un IP numerico | IT/EN: Only when the current hostname is a numeric IP address
+    if(window.location.protocol !== 'http:') return;
     if(!/^(\d+\.){3}\d+$/.test(window.location.hostname)) return;
     
     // Se abbiamo già testato in questa sessione, non riprovare | IT/EN: Do not retry if this session has already checked

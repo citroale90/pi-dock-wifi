@@ -1,6 +1,6 @@
 [Guida](GUIDA.md) · [English](../en/WATCHDOG.md) · [Dashboard](DASHBOARD.md) · [Changelog](../../CHANGELOG.md)
 
-# Watchdog Wi-Fi 1.6.0
+# Watchdog Wi-Fi 1.7.0
 
 Il pannello **Watchdog Wi-Fi** mostra separatamente servizio radio e connettività locale. Un AP può rispondere `ENABLED` anche quando i client non riescono più a scambiare dati con il gateway. La decisione è locale al container e non dipende da Internet, dal DNS, dal modem o dalla VPN.
 
@@ -8,7 +8,7 @@ Il pannello **Watchdog Wi-Fi** mostra separatamente servizio radio e connettivit
 
 ## Prima configurazione
 
-Per avviare un nuovo impianto in **Solo monitoraggio**, esegui questi comandi nella radice dei sorgenti 1.6.0 prima di avviare Compose. La modalità predefinita senza file è `auto`. Se il file esiste, il comando lascia intatte le impostazioni. Per una migrazione usa la procedura di aggiornamento più avanti.
+Per avviare un nuovo impianto in **Solo monitoraggio**, esegui questi comandi nella radice dei sorgenti 1.7.0 prima di avviare Compose. La modalità predefinita senza file è `auto`. Se il file esiste, il comando lascia intatte le impostazioni. Per una migrazione usa la procedura di aggiornamento più avanti.
 
 ```bash
 sudo install -d -m 700 state/wifi
@@ -132,15 +132,15 @@ Una risposta in uscita dal kernel non dimostra l'avvenuta ricezione radio. L'hea
 
 ## Aggiornamento di una copia personalizzata
 
-La preparazione è offline e supporta le basi 1.0, 1.1, 1.3, 1.4.x e 1.5.0. Dalla 1.1 in poi conserva il bind esistente. Aggiorna i due blocchi di gestione del supervisore in `config/entrypoint.sh` lasciando intatte le altre personalizzazioni. Il file delle prenotazioni viene soltanto letto per verificarne l’impronta. Non sovrascrivere l’installazione con il contenuto completo dello ZIP. Per un nuovo impianto usare direttamente i sorgenti 1.6.0 e la [guida](GUIDA.md). Per una copia personalizzata applicare solo i file generati dallo strumento di aggiornamento. Lo strumento richiede Python 3.9 o superiore e si ferma se mancano i punti di integrazione. Non avvia processi di rete.
+La preparazione è offline e supporta le basi 1.0, 1.1, 1.3, 1.4.x, 1.5.0 e 1.6.0. Dalla 1.1 in poi conserva il bind esistente. Aggiorna i due blocchi di gestione del supervisore in `config/entrypoint.sh` lasciando intatte le altre personalizzazioni. Il file delle prenotazioni viene soltanto letto per verificarne l’impronta. Non sovrascrivere l’installazione con il contenuto completo dello ZIP. Per un nuovo impianto usare direttamente i sorgenti 1.7.0 e la [guida](GUIDA.md). Per una copia personalizzata applicare solo i file generati dallo strumento di aggiornamento. Lo strumento richiede Python 3.9 o superiore e si ferma se mancano i punti di integrazione. Non avvia processi di rete.
 
 ### Preparazione senza interruzioni
 
 Estrarre la release **fuori** dalla directory operativa. Eseguire i comandi seguenti su Linux dalla radice del progetto da aggiornare, con i diritti necessari per leggere i file, sostituendo il percorso della release. Usare una directory di staging nuova e controllare ogni esito prima di proseguire.
 
 ```bash
-release=/percorso/Pi-Dock-Wifi-1.6.0
-stage="$PWD/../wifi-160-stage"
+release=/percorso/Pi-Dock-Wifi-1.7.0
+stage="$PWD/../wifi-170-stage"
 umask 077
 python3 -B "$release/tools/prepare_wifi.py" "$PWD" "$stage"
 sha256sum -c "$stage/before.sha256"
@@ -161,7 +161,7 @@ Disporre di console di recupero. Le modifiche agli script montati potrebbero inf
 
 ```bash
 sudo podman inspect -f '{{.ImageName}}' pi-dock-wifi > "$stage/old-tag"
-sudo podman tag "$(sudo podman inspect -f '{{.Image}}' pi-dock-wifi)" localhost/pi-dock-wifi-rollback:before-160
+sudo podman tag "$(sudo podman inspect -f '{{.Image}}' pi-dock-wifi)" localhost/pi-dock-wifi-rollback:before-170
 sha256sum -c "$stage/before.sha256"
 sudo install -d -m 700 state/wifi
 sudo python3 -B - "$stage/overlay/config/wifi" <<'PY'
@@ -176,6 +176,7 @@ if not p.exists():
     p.chmod(0o600)
 PY
 sudo cp -a "$stage/overlay/config/wifi" config/
+sudo install -m 644 "$stage/overlay/config/iptables/router-policy.sh" config/iptables/router-policy.sh
 while IFS= read -r file; do
     sudo cp -p "$stage/overlay/$file" "$file" || exit 1
 done < "$stage/previous.list"
@@ -197,12 +198,15 @@ Il blocco di inizializzazione crea le impostazioni una volta sola. Se esistono g
 
 ### Rollback
 
+Se hai attivato i [controlli aggiuntivi](RETE.md#controlli-facoltativi), prima del ritorno a una versione precedente ripristina le opzioni iniziali dal pannello, conferma e verifica l’accesso. Conserva eventuali moduli locali aggiunti a `config/wifi` anche nella copia ripristinata.
+
 Per fermare immediatamente nuovi interventi scegliere `observe` o `off` e attendere che finisca il ciclo eventualmente iniziato. Per ripristinare tutta la versione precedente in manutenzione, usare lo stesso `stage`. Controllare che dalla consegna non vi siano ulteriori modifiche ai file. In caso di differenze effettuare un merge prima di sovrascrivere. Conservare `state/wifi` con i limiti e i registri.
 
 ```bash
 sudo sha256sum -c "$stage/after.sha256"
-sudo podman tag localhost/pi-dock-wifi-rollback:before-160 "$(cat "$stage/old-tag")"
-sudo mv config/wifi "$stage/wifi-160-retired"
+sudo podman tag localhost/pi-dock-wifi-rollback:before-170 "$(cat "$stage/old-tag")"
+sudo mv config/wifi "$stage/wifi-170-retired"
+sudo mv config/iptables/router-policy.sh "$stage/router-policy-170-retired.sh"
 sudo tar -xf "$stage/previous.tar"
 sudo sha256sum -c "$stage/before.sha256"
 sudo podman compose config >/dev/null

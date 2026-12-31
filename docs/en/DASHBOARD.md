@@ -1,6 +1,6 @@
 [← README](../../README.en.md) · [Setup](GUIDE.md) · [Watchdog](WATCHDOG.md) · [Italiano](../it/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.6.0
+# Dashboard · Pi-Dock-Wifi 1.7.0
 
 The screenshots use two simulated radios and seven example clients. Network addresses, names and measurements are synthetic. Open the images for a closer look.
 
@@ -82,3 +82,19 @@ If Compose is silent, compare with `podman logs --tail=80 pi-dock-wifi` and run 
 **Anonymous export** produces aggregate measurements with relative times. Usage patterns remain visible. Review the file before sharing. Keep configuration, state, logs and real screenshots private.
 
 To reproduce the images on a development machine with Node.js, Playwright and Chrome, run `node tests/screenshots.cjs ./preview`. The test intercepts browser requests, loads local public assets and supplies only simulated data. Without an argument it updates `docs/assets` directly.
+
+## Network diagnostics
+
+Open **Resources → Network diagnostics**. Every 60 seconds the existing supervisor reads the Wi-Fi watchdog and checks the bridge, DHCP socket, local DNS, Pi-hole when detected, the default route and the gateway. The DHCP check looks for the dnsmasq listener without requesting a lease. The default DNS check resolves `localhost.`. Set `lookup` to include upstream resolution. A dash means unavailable, stale or disabled. A gateway can ignore ICMP.
+
+- Channel occupancy is the median of at least three readings on the current frequency over the last ten minutes. A warning appears at 75%. This starts no scans and never switches channels.
+- Set one or two IPv4 `probes` to compare WAN latency below 1 Mbps and at or above 5 Mbps. Each group needs three samples. The comparison uses observed traffic. For an optional HTTP status check on the private gateway use `port/path` in `modem` and return JSON such as `{"online":true}`. Never include credentials.
+- Open a device under **Clients** for daily and current-month RX/TX over retained days. The AP byte counters include local traffic. Counter resets and radio changes are skipped. The repeater station already includes traffic from downstream clients.
+
+### Confirming a change
+
+1. Open **Settings and local backups**. **Back up** saves `state/wifi/router.conf`. Each trial also creates a backup. The five latest copies stay under `state/wifi/router-backups/`.
+2. Change a field or select **Try backup**. **Try for 120 s** starts a temporary change. Reload if another editor has updated the file.
+3. Verify access from another session before choosing **Confirm**. Choose **Revert** to cancel. An unconfirmed trial rolls back on timeout or supervisor restart. Confirm a new TLS port over HTTPS.
+
+These protections cover only the [router options](NETWORK.md#optional-controls). Back up manual edits, DHCP, radio settings and container images separately. The [demo](https://citroale90.github.io/pi-dock-wifi/) keeps trials inside the browser.

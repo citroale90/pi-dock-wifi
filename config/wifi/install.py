@@ -56,5 +56,26 @@ def install(root):
         stats.chmod(0o755)
 
 
+def router_assets(root):
+    # Existing custom images and both dashboard languages use the same assets.
+    web = root / "var/www/status"
+    app = root / APP.relative_to("/")
+    for ext in ("css", "js"):
+        current = web / ("insights." + ext)
+        extra = (app / ("router." + ext)).read_text()
+        original = current.read_text().split("/* PDW router panel */")[0].rstrip()
+        current.write_text(original + "\n/* PDW router panel */\n" + extra)
+    path = root / "etc/nginx/nginx.conf"
+    source = path.read_text()
+    include = "include /var/lib/pi-dock-wifi/wifi/.web/*.inc;"
+    if include not in source:
+        if source.count("listen 8888;") != 1:
+            raise ValueError("Check customized dashboard listener")
+        path.write_text(
+            source.replace("listen 8888;", "listen 8888;\n        " + include)
+        )
+
+
 if __name__ == "__main__":
     install(Path("/"))
+    router_assets(Path("/"))

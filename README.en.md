@@ -11,7 +11,7 @@
 
 [**Interactive demo**](https://citroale90.github.io/pi-dock-wifi/) · The demo starts in English. Switch to Italian next to the theme control. Data and actions are simulated in your browser. Reload to reset the simulation.
 
-**[What’s new in 1.6.0](CHANGELOG.md)** · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback)
+**[What’s new in 1.7.0](CHANGELOG.md)** · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback)
 
 **A Raspberry Pi 5 router with open configuration and direct control of your network.** Two Wi-Fi radios, DHCP/DNS, Pi-hole filtering and an SSH terminal, managed with Compose on rootful Podman or Docker.
 
@@ -20,6 +20,8 @@
 ## Desktop and mobile dashboard
 
 Compare the radios, open a client to see its traffic and use **Arrange sections** to move frequently used panels to the top. The watchdog checks local connectivity even when hostapd reports that the radio is enabled.
+
+Open [Resources → Network diagnostics](docs/en/DASHBOARD.md#network-diagnostics) to check Wi-Fi, DNS and the gateway separately. Try settings for two minutes and restore a local backup from the dashboard.
 
 Expand a [Proxy ARP repeater](docs/en/DASHBOARD.md#proxy-arp-repeaters) to see its clients. A local JSON endpoint can report associations, per-client signal strength and bridge status. ARP and DHCP estimates remain available without an API. Try **Demo · Repeater** in the watchdog panel.
 

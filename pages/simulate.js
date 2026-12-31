@@ -132,7 +132,38 @@
     };
     label.append(select);document.getElementById('wifiWatch').prepend(label);
   });
+  const local={demo:true,ready:true,revision:'demo',copies:[],config:{profile:'behind-modem',interval:'60',
+    probes:'',lookup:'',modem:'',backup:'',block:'',services:'',forwards:'',https:'0',admin:'',tls_only:'no',failover:'no'}};
+  const snapshots=new Map();
+  function preview(data){
+    const op=data.op;
+    if(op==='save'||op==='apply'||op==='restore'){
+      const key=Date.now()+'000000.conf';
+      snapshots.set(key,{...local.config});
+      local.copies=[key,...local.copies].slice(0,5);
+    }
+    if(op==='apply'||op==='restore'){
+      local.candidate=op==='restore'?snapshots.get(data.copy):data.config;
+      local.trial='trial';local.until=now()+120;
+    }
+    if(local.trial&&(now()>=local.until||op==='cancel'||op==='confirm')){
+      if(op==='confirm'&&now()<local.until){local.config=local.candidate;local.result='confirmed';}
+      else local.result='reverted';
+      local.candidate=null;local.trial=null;
+    }
+    local.seconds=Math.max(0,(local.until||0)-now());
+    local.diagnostics={at:now(),checks:{wifi:true,bridge:true,dhcp:true,dns:true,pihole:true,route:true,gateway:true,
+      modem:true,internet:true,secondary:null},conntrack:11,rate:42.7,latency:24,extra:3,gateway_ms:0.6,
+      channels:{wlan0:{busy:47,freq:2437},wlan1:{busy:14,freq:5180}}};
+    return response(local);
+  }
+  for(const p of Object.values(info.known)){
+    const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());
+    p.usage={[d.toISOString().slice(0,10)]:[78000000,352000000]};
+  }
   function wifi(url,data){
+    if(url.searchParams.get('view')==='router'||data.action==='router')return preview(data);
+
     refreshRepeaters();
     status.at=info.at=now();
     if(data.action==='alias'||data.action==='retention'){

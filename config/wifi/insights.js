@@ -164,10 +164,18 @@ window.wifiDetails=(()=>{
     cell.original=x.original;cell.edit.disabled=!data.aliases;
     const src={reservation:'dnsmasq',dhcp:'DHCP',hosts:'hosts'};
     text(cell.source,(src[x.hostname_source]||t('Nome originale','Original name'))+' · '+(x.original||'—'));
+    const now=new Date(),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+    const usage=prefix=>{
+      const rows=Object.entries(known.usage||{}).filter(([k])=>k.startsWith(prefix));
+      if(!rows.length)return '—';
+      return [0,1].map(i=>number(rows.reduce((n,[,pair])=>n+pair[i],0)/1e6)).join(' / ')+' MB';
+    };
     const metrics=[
       [t('Connettività','Connectivity'),states[p.status]||'—'],
       [t('Connesso da','Connected for'),duration(x.age??p.age)],
       ['RX / TX · Mbps',number(x.rx_live??p.rx)+' / '+number(x.tx_live??p.tx)],
+      [t('Oggi · RX / TX','Today · RX / TX'),usage(date)],
+      [t('Mese · giorni conservati','Month · retained days'),usage(date.slice(0,7))],
       ['PHY RX / TX · Mbps',number(p.rx_phy)+' / '+number(p.tx_phy)],
       [t('Standard rilevato','Observed standard'),p.standard||'—'],
       ['Power save',p.power==null?'—':p.power?'ON':'OFF'],

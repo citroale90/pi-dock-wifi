@@ -11,7 +11,7 @@
 
 [**Demo interattiva**](https://citroale90.github.io/pi-dock-wifi/) · La demo si apre in inglese. Scegli **IT** accanto al tema per passare all’italiano. Dati e comandi sono simulati nel browser. Ricarica per azzerare le prove.
 
-**[Novità della 1.6.0](CHANGELOG.md)** · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata)
+**[Novità della 1.7.0](CHANGELOG.md)** · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata)
 
 **Un router Raspberry Pi 5 con configurazioni aperte e controllo diretto della rete.** Due radio Wi-Fi, DHCP/DNS, filtraggio Pi-hole e terminale SSH, gestiti con Compose su Podman rootful o Docker.
 
@@ -20,6 +20,8 @@
 ## Dashboard su desktop e smartphone
 
 Confronta le radio, apri un client per vederne il traffico e usa **Ordina categorie** per portare in alto le sezioni che consulti più spesso. Il watchdog verifica la comunicazione locale anche quando hostapd segnala che la radio è accesa.
+
+Apri [Risorse → Diagnostica di rete](docs/it/DASHBOARD.md#diagnostica-di-rete) per distinguere un problema radio da un problema DNS o del gateway. Puoi provare le impostazioni per due minuti e ripristinarle dal pannello.
 
 Espandi un [ripetitore Proxy ARP](docs/it/DASHBOARD.md#ripetitori-proxy-arp) per vedere chi è collegato. Con un’API JSON locale puoi leggere la lista delle associazioni, il segnale di ogni client e lo stato del bridge. Senza API resta disponibile la stima ARP e DHCP. Nella demo prova **Demo · Ripetitore** nel watchdog.
 

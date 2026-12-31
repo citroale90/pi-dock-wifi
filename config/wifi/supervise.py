@@ -21,7 +21,7 @@ def running():
     )
 
 
-def supervise(program, timeout=180, grace=20, active=running):
+def supervise(program, timeout=180, grace=20, active=running, monitor=None):
     rd, wr = os.pipe()
     try:
         proc = subprocess.Popen(
@@ -32,6 +32,8 @@ def supervise(program, timeout=180, grace=20, active=running):
     try:
         last = time.monotonic()
         while active() and proc.poll() is None:
+            if monitor:
+                monitor.poll()
             if select.select([rd], [], [], min(1, timeout))[0]:
                 if not os.read(rd, 1024):
                     break
@@ -54,7 +56,16 @@ def supervise(program, timeout=180, grace=20, active=running):
 if __name__ == "__main__":
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, lambda *_: STOP.set())
-    while running():
-        supervise([sys.executable, "-EB", str(ROOT / "worker.py")])
-        if running():
-            STOP.wait(10)
+    from diagnostics import Monitor
+
+    monitor = Monitor()
+    try:
+        while running():
+            supervise([sys.executable, "-EB", str(ROOT / "worker.py")], monitor=monitor)
+            if running():
+                for _ in range(10):
+                    monitor.poll()
+                    if STOP.wait(1):
+                        break
+    finally:
+        monitor.close()

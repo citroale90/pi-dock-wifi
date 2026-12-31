@@ -1,6 +1,6 @@
 [← README](../../README.md) · [Installazione](GUIDA.md) · [Watchdog](WATCHDOG.md) · [English](../en/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.6.0
+# Dashboard · Pi-Dock-Wifi 1.7.0
 
 Le schermate usano due radio e sette dispositivi simulati. Il dominio, gli indirizzi della rete di esempio, gli alias e le misure sono fittizi. Apri le immagini per leggere i dettagli.
 
@@ -82,3 +82,19 @@ Se Compose non mostra righe, confronta `podman logs --tail=80 pi-dock-wifi` ed e
 **Esporta anonimo** genera misure aggregate con riferimenti temporali relativi. Il profilo di utilizzo resta visibile. Prima di condividere controlla il contenuto. Conserva in privato configurazioni, stato, log e schermate reali.
 
 Per riprodurre le immagini su un computer di sviluppo con Node.js, Playwright e Chrome, esegui `node tests/screenshots.cjs ./preview`. Il test intercetta le richieste del browser, carica le risorse pubbliche locali e usa soltanto dati simulati. Senza argomento aggiorna direttamente `docs/assets`.
+
+## Diagnostica di rete
+
+Apri **Risorse → Diagnostica di rete**. Il supervisore esistente legge lo stato del watchdog e controlla ogni 60 secondi il bridge, il socket DHCP, il DNS locale, Pi-hole se riconosciuto, la rotta e il gateway. La prova DHCP controlla l’ascolto di dnsmasq senza richiedere un lease. La prova DNS predefinita risolve `localhost.`. Per verificare anche la risoluzione a monte compila `lookup`. Un trattino indica un dato assente, scaduto o disattivato. Un gateway può ignorare ICMP.
+
+- La percentuale di canale occupato è la mediana delle letture disponibili negli ultimi dieci minuti sulla frequenza corrente. Servono tre campioni. Dal 75% appare un avviso. Il router non avvia scansioni né cambia canale.
+- Con una o due sonde IPv4 in `probes`, il pannello confronta la latenza WAN con meno di 1 Mbps e almeno 5 Mbps di traffico osservato. Servono tre campioni per gruppo. Il confronto non genera carico. `modem` interroga solo il gateway privato via HTTP, nel formato `porta/percorso`, con risposta JSON `{"online":true}`. Non inserire credenziali.
+- In **Client** apri un dispositivo per vedere RX/TX di oggi e del mese nei giorni conservati. Sono incrementi dei contatori Wi-Fi dell’AP, inclusi gli scambi locali. I salti di contatore e i cambi di radio non vengono sommati. Il traffico dei client dietro un ripetitore è già incluso nel totale della stazione.
+
+### Modifiche con conferma
+
+1. Apri **Impostazioni e copie locali**. **Crea copia** salva `state/wifi/router.conf`. Anche ogni prova crea una copia. Le ultime cinque restano in `state/wifi/router-backups/`.
+2. Cambia un’impostazione o seleziona **Prova copia**. **Prova per 120 s** avvia una modifica temporanea. Se il file è cambiato altrove, rileggilo prima di riprovare.
+3. Controlla l’accesso da una seconda sessione prima di **Conferma**. Puoi scegliere **Ripristina**. A scadenza o al riavvio del supervisore una prova non confermata viene annullata. Per una nuova porta TLS conferma in HTTPS.
+
+La conferma protegge solo [queste opzioni](RETE.md#controlli-facoltativi). Modifiche manuali ai file, aggiornamenti dell’immagine e configurazioni DHCP o radio richiedono un backup separato. Nella [demo](https://citroale90.github.io/pi-dock-wifi/) la prova resta nel browser.

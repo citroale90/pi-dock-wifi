@@ -113,6 +113,10 @@ def cgi(environ, body):
     if method not in ("GET", "POST"):
         return "405 Method Not Allowed", {}
     data = None
+    if method == "GET" and environ.get("QUERY_STRING") == "view=router":
+        from router import Control
+
+        return "200 OK", Control(Store()).view()
     if method == "GET" and environ.get("QUERY_STRING", "").startswith("view="):
         from urllib.parse import parse_qs
 
@@ -131,6 +135,10 @@ def cgi(environ, body):
         ):
             return "400 Bad Request", {}
         data = json.loads(body.read(size))
+        if isinstance(data, dict) and data.get("action") == "router":
+            from router import Control
+
+            return "200 OK", Control(Store()).submit(data, environ.get("HTTPS") == "on")
     return "200 OK", api(Store(), method, data)
 
 

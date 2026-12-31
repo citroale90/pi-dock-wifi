@@ -9,7 +9,7 @@ assert.deepEqual(fs.readdirSync(output), []);
 const write = (name, body) => fs.writeFileSync(path.join(output, name), body);
 const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; base-uri \'none\'; form-action \'none\'; img-src \'self\' data:; style-src \'self\' \'unsafe-inline\'; script-src \'self\' \'unsafe-inline\'; frame-src \'self\'">';
 for (const name of ['language.css','wifi-watch.css','insights.css','router-live.css','insights.js','router-live.js'])
-  write(name, read('config/wifi/'+name));
+  write(name, read('config/wifi/'+name)+(name.startsWith('insights.')?'\n'+read('config/wifi/'+name.replace('insights','router')):''));
 // Text selection can pause polling while editing a client. Always render
 // the result of an explicit command, keeping automatic refresh paused.
 const watch = read('config/wifi/wifi-watch.js')
