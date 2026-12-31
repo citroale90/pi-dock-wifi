@@ -65,14 +65,17 @@ b614ce8732df711ccd9c9f383c6748b6bba7e22058307552799dd7739c351e04  config/wifi/di
 621b70d3f81239267e76e900ef9610ca65240fc1f76ff68f4db2808b441b7dbe  config/wifi/router.py
 0134ff122eb865b8110e93a59c9f6a8590c3309582b2acd8d1773b016b8d0303  config/wifi/router.css
 f989a5bb56a9912140c6ebaf4d3e8854820fba46b7cc68878ff8fb7f574ac000  config/wifi/router.js
-af80559f6a260ec9f02b7cb08cc08c5cec8095d56026f2ecc3b5093342f25fd5  config/wifi/install.py
+42eb831b06cb011843ad28bac18200762efb43d50ea384389c31000e72d5d630  config/wifi/supervise.sh
+9d3ea98ac00ebedd0f57f109c8aa02eb0327e303f85e726aa42ddeb42bff6d62  config/wifi/storage.py
+87244c785b3acf688459124a8b3289c85c1949e9925a57ab8cc99304704460cb  config/start-scripts/monitor_ip.sh
 b894d48befc35ff503489e1f09f383bba81920a703634b08aae31491c264a5a7  config/wifi/router.conf.example
 SUMS
 
+[[ ! -e config/wifi/stats.sh && ! -L config/wifi/stats.sh && ! -L config/start-scripts ]] || fail "Review local scripts"
 mkdir "$dest"
 out=$dest/overlay
-mkdir -p "$out/config/wifi" "$out/config/hostapd"
-extras=(config/wifi/standby.sh "$emergency")
+mkdir -p "$out/config/start-scripts" "$out/config/wifi" "$out/config/hostapd"
+extras=(config/wifi/stats.sh config/wifi/standby.sh "$emergency")
 if [[ $standby == wlan3 ]]; then
     mkdir -p "$out/provision"
     extras+=(provision/wifi-names.sh)
@@ -80,6 +83,17 @@ fi
 # Aggiorna lo script host solo se è quello originale della 1.7.
 # Leave customized host provisioning to the administrator.
 if [[ ! -L Dockerfile && "$("${sha[@]}" Dockerfile)" == '2f0c4593063327ecc98ee21aca8f51fbf59c8742fc77db98d7b1d3def563f929  Dockerfile' ]]; then
+    files+=(Dockerfile)
+else
+    # Preserve the local listener and image customizations outside the stock tail.
+    [[ ! -L Dockerfile && $(grep -c '^# Wi-Fi data plane observer' Dockerfile) == 1 ]] || fail 'Review local Dockerfile'
+    tail_hash=$(sed -n '/^# Wi-Fi data plane observer/,$p' Dockerfile | "${sha[@]}")
+    [[ ${tail_hash%% *} == 36c3ed067afccb143cd2819d0a9254ef7c57ed9151a470bf23c129f473ca2f6d ]] || fail 'Review custom Wi-Fi build steps'
+    [[ $(grep -c '^        listen 8888;$' Dockerfile) == 1 ]] || fail 'Review custom dashboard listener'
+    sed -e '/^# Wi-Fi data plane observer/,$d' -e '/^        listen 8888;$/a\
+        include /var/lib/pi-dock-wifi/wifi/.web/*.inc;
+' Dockerfile > "$out/Dockerfile"
+    sed -n '/^# Wi-Fi data plane observer/,$p' "$release/Dockerfile" >> "$out/Dockerfile"
     files+=(Dockerfile)
 fi
 if [[ -f start_system.sh && ! -L start_system.sh ]]; then

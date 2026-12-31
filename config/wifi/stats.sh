@@ -1,9 +1,104 @@
 #!/bin/bash
-# Read each wireless snapshot and the DHCP leases once per response.
-# Traduzione / Translation: Legge una sola volta per risposta ogni istantanea radio e i lease DHCP
+
+# ==============================================================================
+# STATISTICHE IN DIRETTA / LIVE STATS
+# ==============================================================================
+# Una lettura condivisa fra le pagine aperte. La cache non alimenta il watchdog.
+# One reader per snapshot. Failures here must never trigger radio recovery.
+
 export LC_ALL=C
-printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
 umask 077
+
+# I contatori sono cumulativi. Dopo roaming, nuova associazione o azzeramento
+# attendi il secondo campione sulla stessa radio. Usa il tempo monotono in ms.
+# Compare only the same station on the same radio and association.
+rates() {
+    jq -sce --slurpfile previous "$1" --argjson now "$2" '
+        def rate($before; $after; $ms):
+            if ($before|type) == "number" and ($after|type) == "number"
+                and $after >= $before and $ms >= 100 and $ms <= 8000
+            then (($after - $before) * 80 / $ms | round) / 10000
+            else null end;
+
+        select(length == 1) | .[0] |
+        select((.wifi|type) == "object" and (.clients|type) == "object") |
+        $previous[0] as $last | ($now - ($last.ms // $now)) as $ms |
+        .clients |= with_entries(
+            .key as $dev |
+            INDEX($last.data.clients[$dev][]?; .mac) as $index |
+            .value |= map(
+                $index[.mac] as $old |
+                (if (.age // 0) < ($old.age // 0) then {} else $old end) as $prev |
+                .rx_live = rate($prev.rx_bytes; .rx_bytes; $ms) |
+                .tx_live = rate($prev.tx_bytes; .tx_bytes; $ms)
+            )
+        ) | {ms:$now, data:.}
+    ' "$3"
+}
+
+uptime_ms() {
+    local seconds fraction rest
+    IFS='. ' read -r seconds fraction rest </proc/uptime || return 1
+    printf '%d\n' "$((10#$seconds * 1000 + 10#${fraction:0:2} * 10))"
+}
+
+# Blocca anche la raccolta, non soltanto il salvataggio. I file temporanei
+# restano nella directory privata e la sostituzione avviene sullo stesso volume.
+# Lock before collecting. Publish with one atomic rename, preferably in RAM.
+cached_stats() (
+    set -e
+    local dir=/run/pi-dock-wifi/wifi file previous now tmp
+    [[ -w /dev/shm ]] && dir=/dev/shm/pi-dock-wifi-stats
+    [[ -d "$dir" ]] || mkdir -p -m 700 "$dir"
+    [[ -O "$dir" && ! -L "$dir" && $(stat -c %a "$dir") == 700 ]]
+    exec 9>"$dir/stats.lock"
+    flock -w 4.4 9
+    file="$dir/stats-$1.json"
+    previous=/dev/null
+    now=$(uptime_ms)
+    if [[ -s "$file" ]] && jq -e '(.ms|type)=="number" and
+            (.data.clients|type)=="object" and (.data.wifi|type)=="object"' "$file" >/dev/null; then
+        if jq -ec --argjson now "$now" 'select(.ms <= $now and $now-.ms < 850) | .data' "$file"; then
+            exit 0
+        fi
+        previous=$file
+    fi
+
+    tmp=$(mktemp -d "$dir/.collect.XXXXXXXX")
+    trap 'rm -f "$tmp/raw" "$tmp/next"; rmdir "$tmp"' EXIT
+
+    # 4 s per l'intero gruppo e 2 MiB per risposta. A timeout kills the group.
+    ( ulimit -f 2049
+      exec timeout -s KILL 4 env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+          LANG=C /bin/bash "$0" --collect </dev/null 9>&- >"$tmp/raw" )
+    (( $(stat -c %s "$tmp/raw") <= 2097152 ))
+    now=$(uptime_ms)
+    rates "$previous" "$now" "$tmp/raw" >"$tmp/next"
+    mv -f "$tmp/next" "$file"
+    jq -ec '.data' "$file"
+)
+
+# Il CGI installato specifica solo la lingua. Nessun parametro HTTP viene eseguito.
+# The installed CGI passes a fixed key. Return a clean error on a failed read.
+if [[ ${1:-} != --collect ]]; then
+    case ${1:-} in
+        web|it|en)
+            payload=$(cached_stats "$1" 2>/dev/null)
+            [[ $? == 0 ]] || payload=
+            ;;
+        *) payload= ;;
+    esac
+    if [[ -z "$payload" ]]; then
+        printf 'Status: 503 Service Unavailable\r\n'
+        payload='{}'
+    fi
+    printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n%s\n' "$payload"
+    exit 0
+fi
+
+# ==============================================================================
+# RACCOLTA LOCALE / LOCAL SNAPSHOT
+# ==============================================================================
 . "${CGI_ENV_FILE:-/etc/cgi-env.sh}"
 : "${AP_INTERFACE1:?Missing AP_INTERFACE1}"
 : "${INTERNET:?Missing INTERNET}"
@@ -50,7 +145,7 @@ get_wifi_temp() {
     local phy file value
     phy=$(readlink -f "/sys/class/net/$1/phy80211" 2>/dev/null)
     if [[ -n "$phy" ]]; then
-        for file in "$phy"/hwmon*/temp1_input; do
+        for file in "$phy"/hwmon*/temp1_input "$phy"/hwmon/hwmon*/temp1_input; do
             [[ -r "$file" ]] || continue
             read -r value <"$file"
             [[ "$value" =~ ^-?[0-9]+$ ]] || continue
@@ -64,10 +159,20 @@ get_wifi_temp() {
 # Traduzione / Translation: La tabella live e l’endpoint hosts usano lo stesso risolutore locale condiviso
 IDENTITIES_JSON=$("${CLIENT_IDENTITIES_HELPER:-/opt/pi-dock-wifi-web/client-identities.sh}") || IDENTITIES_JSON='[]'
 wifi='{}'; clients='{}'
-for iface in "$AP_INTERFACE1" "$AP_INTERFACE2"; do
+standby=
+rescue=/run/pi-dock-wifi/wifi
+if [[ -f "$rescue/standby.owner" && -f "$rescue/standby.json" ]]; then
+    read -r candidate idx master < "$rescue/standby.owner"
+    if [[ "$candidate" =~ ^[[:alnum:]][[:alnum:]_.-]{0,14}$ &&
+          -S "$rescue/standby-ctrl/$candidate" ]] &&
+       jq -e '(.phase=="active" or .phase=="draining") and (now-.at | .>=0 and .<35)' "$rescue/standby.json" >/dev/null; then
+        standby=$candidate
+    fi
+fi
+for iface in "$AP_INTERFACE1" "$AP_INTERFACE2" "$standby"; do
     [[ -n "$iface" ]] || continue
     info=$(iw dev "$iface" info 2>/dev/null)
-    stations=$(iw dev "$iface" station dump 2>/dev/null)
+    stations=$(iw dev "$iface" station dump 2>/dev/null) || { [[ -n "$standby" ]] && continue; exit 1; }
     ssid=$(printf '%s\n' "$info" | sed -n 's/^[[:space:]]*ssid[[:space:]]\+//p')
     channel=$(printf '%s\n' "$info" | awk '$1=="channel" {print $2;exit}')
     width=$(printf '%s\n' "$info" | sed -n 's/.*width: \([0-9]*\).*/\1/p')
@@ -79,17 +184,21 @@ for iface in "$AP_INTERFACE1" "$AP_INTERFACE2"; do
     records=$(printf '%s\n' "$stations" | awk '
         $1=="Station" {m=tolower($2);order[++n]=m;next}
         $1=="signal:" {signal[m]=$2}
+        $1=="rx" && $2=="bytes:" {rx[m]=$3}
+        $1=="tx" && $2=="bytes:" {tx[m]=$3}
+        $1=="connected" && $2=="time:" {age[m]=$3}
         END {for(i=1;i<=n;i++){m=order[i];r=signal[m];if(r!~/^-?[0-9]+$/)r=-999;
-            printf "%s\t%s\n",m,r}}')
+            printf "%s\t%s\t%s\t%s\t%s\n",m,r,rx[m],tx[m],age[m]}}')
     list=$(printf '%s' "$records" | jq -Rsc --argjson known "$IDENTITIES_JSON" '
         ($known|map({key:.mac,value:.})|from_entries) as $names |
         split("\n")|map(select(length>0)|split("\t")|
             . as $row | ($names[$row[0]]//{mac:$row[0],ip:"",hostname:"",ip_source:"none",ip_confirmed:false,hostname_source:"none"}) +
-            {rssi:($row[1]|tonumber)})')
+            {rssi:($row[1]|tonumber),rx_bytes:($row[2]|tonumber? // null),
+             tx_bytes:($row[3]|tonumber? // null),age:($row[4]|tonumber? // null)})')
     count=$(printf '%s' "$list" | jq length)
     deny="/etc/hostapd/$iface.deny"
     if [[ ! -f "$deny" ]]; then
-        if [[ "$iface" == "$AP_INTERFACE1" ]]; then deny=/etc/hostapd/4w.deny; else deny=/etc/hostapd/6w.deny; fi
+        if [[ "$iface" == "$AP_INTERFACE1" || "$iface" == "$standby" ]]; then deny=/etc/hostapd/4w.deny; else deny=/etc/hostapd/6w.deny; fi
     fi
     deny_count=0
     [[ ! -r "$deny" ]] || deny_count=$(grep -cvE '^[[:space:]]*$|^[[:space:]]*#' "$deny" 2>/dev/null)

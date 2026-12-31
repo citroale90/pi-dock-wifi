@@ -66,7 +66,7 @@ cp config/recovery/config.json.example config/recovery/config.json
 nmcli -f NAME,UUID,TYPE,DEVICE connection show
 ```
 
-Set Ethernet interface, NetworkManager profile UUID, expected IPv4 network and gateway in `config.json`. The worker uses the host’s existing profile: **it does not start a second DHCP client** and is not an UPS watchdog.
+Set Ethernet interface, NetworkManager profile UUID, expected IPv4 network and gateway in `config.json`. The Bash monitor uses the host’s existing profile: **it does not start a second DHCP client** and is not an UPS watchdog.
 
 ### 3. Prepare persistent state
 
@@ -204,7 +204,7 @@ Technical reference by area. Runtime files are ready to use; no npm stage is req
 | `config/start-scripts/start_hostapd.sh` | Radio startup, waits and logs |
 | `config/start-scripts/dnsmasq_start.sh` | br0 address, DHCP/DNS process, PID/log handling and recovery without bridge reset |
 | `config/start-scripts/server-routes.sh` | Explicit extra routes using `ip route replace` |
-| `config/start-scripts/monitor_ip.sh` | Uplink supervision and Ethernet worker, without adding another DHCP daemon |
+| `config/start-scripts/monitor_ip.sh` | One Bash loop for WAN reporting and recovery of the existing Ethernet profile |
 | `config/start-scripts/check_nsswitch.sh` | Host name-resolution configuration checks |
 | `config/hostapd/hostapd_46w.conf.template` | Primary 2.4 GHz MediaTek radio |
 | `config/hostapd/hostapd_56w.conf.template` | Primary 5 GHz MediaTek radio |
@@ -213,8 +213,9 @@ Technical reference by area. Runtime files are ready to use; no npm stage is req
 | `config/dhcp/dnsmasq.conf` | br0 bind, pool/leases, DHCP options 3/6/121, DNS forward, local names and logging |
 | `config/dhcp/dhclient.conf` | DHCP client options and example resolver; NetworkManager still owns uplink |
 | `config/iptables/iptables-rules.sh` | Original dedicated mangle/filter/NAT chains, MSS clamp, rogue DHCP protection, LAN/uplink/NetBird routing, client restrictions, masquerade and UDP tuning |
-| `config/recovery/recovery.py` | Link/address/route sampling, fault confirmation/backoff and targeted NetworkManager calls |
-| `config/recovery/worker.py` | Single-worker lock, unambiguous UUID selection and recovery loop |
+| `config/wifi/stats.sh` | Bash collector and cache for both Italian and English pages |
+| `config/wifi/diagnostics.py` | Radio worker supervision, diagnostics and metrics |
+| `config/wifi/router.py` | Settings, optional rules, trials and rollback |
 | `config/recovery/config.json.example` | Ethernet role/interface/UUID, expected network/gateway and boot grace period |
 | `config/ttyd/sshconnect`, `start-ttyd` | SSH with host-key verification; ttyd loopback listener with Origin checks |
 
@@ -234,7 +235,6 @@ Technical reference by area. Runtime files are ready to use; no npm stage is req
 | [`hardware/3d`](../../hardware/3d) | [Pi 5 base, eight-antenna Wi-Fi plate and USB cover](HARDWARE.md#3d-models) in STL and OpenSCAD |
 | `hardware/kernel/config.reference` | Complete `6.18.60wifi+` kernel `.config`, checked against the installed module; build settings separate from the boot file |
 | `config/i18n.sh` | Italian/English log text and safe language selection; no external process per line |
-| `config/recovery/runtime_i18n.py` | Python diagnostic translations; state codes are unchanged |
 | `i18n/logs.json`, `i18n/en.json` | Translation reference catalogues; ready runtime files are bundled |
 
 </details>
@@ -254,14 +254,19 @@ docker compose up -d --force-recreate
 Restart alone does not refresh Compose environment variables. Language covers new startup, healthcheck, DNS/DHCP, hostapd, web-bootstrap and Ethernet-recovery messages.
 
 - `config/i18n.sh` translates Bash diagnostics without an external process per line.
-- `config/recovery/runtime_i18n.py` handles Python diagnostics.
 - Comments are bilingual and disabled reference options remain available.
 - JSON/machine codes, native third-party output and the SSH session keep their formats; history is not rewritten.
 - `start_system.sh` reads the language from `.env` as data; an exported variable takes precedence.
 
-Translations and reference catalogues are bundled. To customize text, edit the ready runtime files: Italian HTML in the Dockerfile, English assets in `i18n/en`, Bash logs in `config/i18n.sh` and Python diagnostics in `runtime_i18n.py`. Node.js, npm and generators are unnecessary for installing or starting the release.
+Translations and reference catalogues are bundled. To customize text, edit the ready runtime files: Italian HTML in the Dockerfile, English assets in `i18n/en`, Bash logs in `config/i18n.sh`. Node.js, npm and generators are unnecessary for installing or starting the release.
 
-Every three minutes or so, a stable router logs two independent messages: `[OK] IP: … - GW: … - WAN: UP` and `[OK] Health check passed.` The first requires a ping reply through the configured uplink. If all three targets are silent, the log says `no ping replies`. The second confirms that Wi-Fi, DHCP and LAN routes passed their local checks. Changes and recovery are logged when detected.
+On a stable network the log reports WAN reachability and local Wi-Fi, DHCP and LAN route health about every three minutes. The two checks are independent. The WAN log [reuses dashboard probes](NETWORK.md#wan-probes). Missed external replies alone cannot restart the network.
+
+### Statistics and supervision
+
+The Dockerfile installs the `web`, `it` and `en` CGI entry points and builds JS and CSS from their sources. Edit [stats.sh](../../config/wifi/stats.sh) to change collection or caching. Concurrent requests share a reading. Each language reuses its result for 850 ms. After roaming, a new association or a counter reset, affected rates remain unknown until the next sample.
+
+All ten runtime Python modules live in `config/wifi/`. The supervisor and radio worker remain separate processes. Running `diagnostics.py` without arguments prints metrics. Only `supervise.sh` starts supervision with `--supervise`. Ethernet recovery runs independently in Bash.
 
 ## Updates and shutdown
 

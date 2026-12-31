@@ -10,18 +10,15 @@ import sys
 import tempfile
 import time
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
 import test_watchdog as lab
 import dashboard
 import insights
-import install
 import radio
-import stats_cache
 import storage
-import supervise
+import diagnostics as supervise
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = (ROOT / "Dockerfile").read_text()
@@ -295,33 +292,17 @@ class Local(unittest.TestCase):
         self.assertEqual(len(self.rec.events), 500)
 
     def test_collector_and_language_install(self):
-        app = self.dir / install.APP.relative_to("/")
-        app.mkdir(parents=True)
-        for typ, p in [
-            ("web", "var/www/status"),
-            ("en", "opt/pi-dock-wifi-web/languages/en"),
-            ("it", "opt/pi-dock-wifi-web/languages/it"),
-        ]:
-            target = self.dir / p / "cgi-bin/stats.sh"
-            target.parent.mkdir(parents=True)
-            raw = (
-                IMAGE.split("status/cgi-bin/stats.sh > /dev/null <<'END_SCRIPT'\n")[
-                    1
-                ].split("\nEND_SCRIPT")[0]
-                if typ != "en"
-                else (ROOT / "i18n/en/cgi-bin/stats.sh").read_text()
-            )
-            target.write_text(raw)
-        install.install(self.dir)
-        for lang in ("it", "en", "web"):
-            self.assertIn("rx_bytes:", (app / f"stats-{lang}.sh").read_text())
-        self.assertIn("stats_cache.py it", target.read_text())
-        with self.assertRaises(ValueError):
-            install.enrich("unexpected")
+        self.assertIn("for key in web it en", IMAGE)
+        self.assertIn("exec /bin/bash /opt/pi-dock-wifi/wifi/stats.sh %s", IMAGE)
+        self.assertNotIn("python3 -EB install.py", IMAGE)
+        source = (ROOT / "config/wifi/stats.sh").read_text()
+        for key in ("rx_bytes:", "tx_bytes:", "age:", "rx_live", "tx_live"):
+            self.assertIn(key, source)
+        subprocess.run(["bash", "-n", str(ROOT / "config/wifi/stats.sh")], check=True)
 
     @unittest.skipUnless(shutil.which("jq"), "jq unavailable on minimal VM")
     def test_only_live_standby_can_cover_absent_normal_ports(self):
-        source = install.enrich((ROOT / "i18n/en/cgi-bin/stats.sh").read_text())
+        source = (ROOT / "config/wifi/stats.sh").read_text()
         block = source[source.index("wifi='{}'"):source.index("read -r uptime")]
         block = block.replace("/run/pi-dock-wifi/wifi", ".").replace("-S ", "-f ")
         block = block.replace("/etc/hostapd/", "./")
@@ -352,7 +333,7 @@ iw(){
 
     @unittest.skipUnless(shutil.which("jq"), "jq unavailable on minimal VM")
     def test_awk_and_jq_no_real_devices(self):
-        src = install.enrich((ROOT / "i18n/en/cgi-bin/stats.sh").read_text())
+        src = (ROOT / "config/wifi/stats.sh").read_text()
         block = src[src.index("    records=$(printf") : src.index("    count=$(printf")]
         for line, value in [("", None), ("rx bytes: 900", 900)]:
             p = subprocess.run(
@@ -372,44 +353,30 @@ iw(){
                 (row["age"], row["rx_bytes"], row["rssi"]), (171, value, -64)
             )
 
-    def test_cache_coalesces_and_handles_reassociation(self):
-        hits = []
+    @unittest.skipUnless(shutil.which("jq"), "jq not installed")
+    def test_rates_after_roaming_reassociation_and_counter_reset(self):
+        source = (ROOT / "config/wifi/stats.sh").read_text()
+        rates = source[source.index("rates() {"):source.index("uptime_ms() {")]
+        base = dict(mac=MAC, age=10, rx_bytes=125000, tx_bytes=10)
+        before, raw = self.dir / "before", self.dir / "raw"
+        before.write_text(json.dumps(dict(ms=1000, data=dict(clients={"a":[base]}))))
+        def read(ms, dev="a", **changes):
+            row = {**base, "rx_bytes":250000, **changes}
+            raw.write_text(json.dumps(dict(wifi={}, clients={dev:[row]})))
+            response = subprocess.run(["bash","-c",rates+'rates "$@"',"test",str(before),str(ms+1000),str(raw)],
+                                      capture_output=True, check=True, text=True)
+            return json.loads(response.stdout)["data"]["clients"][dev][0]
+        self.assertEqual(read(1000)["rx_live"], 1)
+        self.assertEqual(read(1000)["tx_live"], 0)
+        self.assertEqual(read(100)["rx_live"], 10)
+        self.assertEqual(read(8000)["rx_live"], 0.125)
+        for row in (read(99),read(8001),read(1000,"b"),read(1000,age=1),
+                    read(1000,rx_bytes=0),read(1000,rx_bytes=None)):
+            self.assertIsNone(row["rx_live"])
 
-        def collect(_):
-            hits.append(1)
-            time.sleep(0.025)
-            return {
-                "clients": {
-                    "a": [
-                        dict(
-                            mac=MAC,
-                            rx_bytes=125000 * len(hits),
-                            age=10 if len(hits) < 3 else 2,
-                        )
-                    ]
-                }
-            }
-
-        def request(at):
-            return stats_cache.cached(self.dir, Path("fixture"), collect, lambda: at)[
-                "clients"
-            ]["a"][0]
-
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            self.assertEqual(
-                [row["rx_live"] for row in pool.map(request, [0] * 4)], [None] * 4
-            )
-        self.assertEqual(len(hits), 1)
-        self.assertEqual(request(1)["rx_live"], 1)
-        self.assertIsNone(request(2)["rx_live"])
-        self.assertIsNone(request(15)["rx_live"])
-
-    def test_cache_unavailable_marks_failure(self):
-        bad = self.dir / "bad"
-        bad.write_text("exit 1")
-        with self.assertRaises(ValueError):
-            stats_cache.cached(self.dir, bad)
-        self.assertFalse((self.dir / "bad.json").exists())
+    @unittest.skipUnless(sys.platform == "linux" and shutil.which("flock"), "Linux CGI tools required")
+    def test_cache_coalesces_and_returns_503_on_failure(self):
+        subprocess.run(["bash",str(ROOT / "tests/stats-cache.sh")],cwd=ROOT,check=True,timeout=20)
 
     def test_supervisor_recovers_stalled_observer_only(self):
         start = time.monotonic()

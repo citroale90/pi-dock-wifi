@@ -7,6 +7,16 @@ pdw_translate() {
     case "${APP_LANGUAGE:-it}" in
         en)
             case "$PDW_MESSAGE" in
+                '[WARN] Monitor Ethernet già attivo') PDW_MESSAGE='[WARN] Ethernet monitor already running' ;;
+                '[OK] Recupero Ethernet nuovamente disponibile.') PDW_MESSAGE='[OK] Ethernet recovery available again.' ;;
+                '[WARN] Recupero Ethernet sospeso. Verificare configurazione, profilo e NetworkManager.') PDW_MESSAGE='[WARN] Ethernet recovery paused. Check configuration, profile and NetworkManager.' ;;
+                '[ERROR] Stato Ethernet non salvato. Nessun intervento.') PDW_MESSAGE='[ERROR] Cannot save Ethernet state. No action taken.' ;;
+                '[WARN] Stato Ethernet non disponibile per il pannello.') PDW_MESSAGE='[WARN] Ethernet state unavailable to dashboard.' ;;
+                'misura non disponibile') PDW_MESSAGE='measurement unavailable' ;;
+                'sonde senza risposta, risponde solo 8.8.8.8') PDW_MESSAGE='probes unanswered, only 8.8.8.8 responds' ;;
+                'rete IPv4 inattesa') PDW_MESSAGE='unexpected IPv4 network' ;;
+                'gateway inatteso') PDW_MESSAGE='unexpected gateway' ;;
+                'lettura Ethernet non riuscita') PDW_MESSAGE='Ethernet read failed' ;;
                 'nessuna risposta ai ping') PDW_MESSAGE='no ping replies' ;;
                 'cavo scollegato') PDW_MESSAGE='cable disconnected' ;;
                 'interfaccia disattivata') PDW_MESSAGE='interface is down' ;;

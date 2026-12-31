@@ -7,6 +7,7 @@ import json
 import os
 import re
 import tempfile
+import time
 from pathlib import Path
 
 STATE = Path("/var/lib/pi-dock-wifi/wifi")
@@ -35,6 +36,16 @@ LIMITS = dict(
     log_kib=(64, 8192),
     backups=(1, 10),
 )
+
+
+def console(level, message, english=None):
+    if english and os.environ.get("APP_LANGUAGE") == "en":
+        message = english
+    # Solo messaggi sintetici. Una pipe chiusa non deve fermare il recupero.
+    try:
+        print(time.strftime("%d-%m-%Y %H:%M:%S") + f" - [{level}] {message}", flush=True)
+    except (OSError, ValueError):
+        pass
 
 
 def validate(config):

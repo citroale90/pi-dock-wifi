@@ -18,9 +18,9 @@ class PathTests(unittest.TestCase):
             ("NOERROR", "example.org", False),
         ):
             answer = f";; status: {result}, id: 1\nlocalhost. 0 IN A 127.0.0.1\n"
-            with patch.object(diag.network, "run", return_value=answer):
+            with patch.object(diag.router, "run", return_value=answer):
                 self.assertEqual(diag.dns("127.0.0.1", 53, host), expected)
-        with patch.object(diag.network, "run", side_effect=subprocess.TimeoutExpired("dig", 2)):
+        with patch.object(diag.router, "run", side_effect=subprocess.TimeoutExpired("dig", 2)):
             self.assertIs(diag.dns("127.0.0.1", 53, ""), False)
         self.assertIsNone(diag.dns(None, 53, ""))
 

@@ -155,3 +155,11 @@ python3 tools/profile.py ipv6 config/dhcp/dnsmasq.conf ../dnsmasq.candidate
 Conserva una copia privata di configurazioni, stato e immagine prima della manutenzione. Per la parte statica usa `umask 077` e `tar -cf ../router-config.tar config .env docker-compose.yml Dockerfile` con un nome libero, poi verifica con `tar -tf`. Ripristina prima in una directory vuota. I dati Pi-hole e lo stato persistente richiedono copie coerenti separate. Segui la [procedura selettiva](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) per aggiornare solo il router.
 
 `podman exec pi-dock-wifi python3 -EB /opt/pi-dock-wifi/wifi/diagnostics.py` emette l’ultimo campione in formato Prometheus senza indirizzi, client o chiavi. Un raccoglitore già presente può scrivere l’output su un file temporaneo e rinominarlo in `pdw.prom` per node_exporter. Con un agente SNMPv3 esistente usa `extend` su uno script locale in sola lettura del file. Tieni il socket dei container fuori dall’agente. Controlla `pdw_sample_timestamp_seconds` prima di usare i valori.
+
+### Sonde WAN
+
+In **Diagnostica di rete**, «Sonde WAN 1/2» indica che una delle due destinazioni ha risposto. La latenza è la migliore risposta valida. Un errore di misura senza risposte valide resta indeterminato.
+
+`monitor_ip.sh` controlla Ethernet ogni 15 secondi circa. Per il log WAN riusa `path.json` solo sulla stessa interfaccia e sullo stesso gateway, dopo l’ultimo cambio di collegamento. La validità è l’intervallo configurato più 10 secondi, con un massimo di 70 secondi. Se entrambe le sonde `1.1.1.1` e `9.9.9.9` non rispondono ma `8.8.8.8` risponde, il log segnala la differenza con un avviso. La terza risposta non altera le statistiche né le decisioni di failover.
+
+Con campione assente, scaduto o incompatibile, anche con `probes=` o `interval=0`, resta il controllo autonomo precedente. Prova in ordine `1.1.1.1`, `8.8.8.8`, `9.9.9.9` e si ferma alla prima risposta. Anche `/bin/monitor_ip.sh --report` esegue questo controllo diretto. Per leggere solo lo stato locale usa `--snapshot`. Nessuno dei due comandi avvia il recupero.

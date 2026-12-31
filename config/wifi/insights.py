@@ -9,7 +9,7 @@ from pathlib import Path
 
 import radio
 import repeater
-from storage import MAC, atomic, read
+from storage import MAC, atomic, console, read
 
 MAX_SEEN = 512
 MAX_EVENTS = 500
@@ -433,14 +433,8 @@ class Recorder:
             self.warning = False
         except Exception as exc:
             if not self.warning:
-                try:
-                    print(
-                        "[wifi-watch] history unavailable",
-                        type(exc).__name__,
-                        flush=True,
-                    )
-                except OSError:
-                    pass
+                console("WARN", "Storico Wi-Fi non disponibile - " + type(exc).__name__,
+                        "Wi-Fi history unavailable - " + type(exc).__name__)
             self.warning = True
 
     def collect(self, radios, now, mono, interval, maintenance):

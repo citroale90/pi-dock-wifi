@@ -66,7 +66,7 @@ cp config/recovery/config.json.example config/recovery/config.json
 nmcli -f NAME,UUID,TYPE,DEVICE connection show
 ```
 
-In `config.json` impostare interfaccia Ethernet, UUID del profilo NetworkManager, rete IPv4 e gateway attesi. Il worker usa il profilo esistente dell’host: **non avvia un secondo client DHCP** e non è un watchdog UPS.
+In `config.json` impostare interfaccia Ethernet, UUID del profilo NetworkManager, rete IPv4 e gateway attesi. Lo script Bash usa il profilo esistente dell’host: **non avvia un secondo client DHCP** e non è un watchdog UPS.
 
 ### 3. Preparare lo stato persistente
 
@@ -204,7 +204,7 @@ Consultazione tecnica per area. I file runtime sono già pronti; non serve una f
 | `config/start-scripts/start_hostapd.sh` | Avvio delle due istanze/configurazioni radio, attese e log |
 | `config/start-scripts/dnsmasq_start.sh` | Configurazione IP br0, lancio DHCP/DNS, PID, rotazione e recupero senza reset del bridge |
 | `config/start-scripts/server-routes.sh` | Applica le sole rotte esplicitamente configurate, con `ip route replace` |
-| `config/start-scripts/monitor_ip.sh` | Supervisione IP/uplink e worker di recupero, senza nuovi demoni DHCP |
+| `config/start-scripts/monitor_ip.sh` | Un solo ciclo Bash per verificare la WAN e recuperare il profilo Ethernet esistente |
 | `config/start-scripts/check_nsswitch.sh` | Coerenza risoluzione nomi dell’host |
 | `config/hostapd/hostapd_46w.conf.template` | Radio principale MediaTek a 2,4 GHz |
 | `config/hostapd/hostapd_56w.conf.template` | Radio principale MediaTek a 5 GHz |
@@ -213,8 +213,9 @@ Consultazione tecnica per area. I file runtime sono già pronti; non serve una f
 | `config/dhcp/dnsmasq.conf` | `interface=br0`, pool/lease, opzioni DHCP 3/6/121, forward DNS a 15353, dominio locale, prenotazioni e log |
 | `config/dhcp/dhclient.conf` | Opzioni del client DHCP e DNS di riferimento; l’uplink resta gestito da NetworkManager |
 | `config/iptables/iptables-rules.sh` | Catene dedicate mangle/filter/NAT, MSS clamp, DHCP rogue, routing uplink/LAN/NetBird, client isolati, masquerade e tuning UDP |
-| `config/recovery/recovery.py` | Letture link/indirizzo/route, decisioni con conferma/backoff, chiamate al profilo NetworkManager specifico |
-| `config/recovery/worker.py` | Lock, selezione UUID non ambigua e ciclo del recupero Ethernet |
+| `config/wifi/stats.sh` | Raccoglitore e cache Bash condivisi dalle pagine italiana e inglese |
+| `config/wifi/diagnostics.py` | Supervisione del monitor radio, diagnostica e metriche |
+| `config/wifi/router.py` | Configurazione, regole opzionali, prove e ripristino |
 | `config/recovery/config.json.example` | Solo schema d’esempio: ruolo Ethernet, interfaccia, UUID, rete/gateway attesi, grace period |
 | `config/ttyd/sshconnect` | Connessione SSH con verifica chiave host, credenziali da ambiente/stato privato |
 | `config/ttyd/start-ttyd` | ttyd in loopback:3000 con verifica Origin e scrittura terminale |
@@ -238,7 +239,6 @@ Consultazione tecnica per area. I file runtime sono già pronti; non serve una f
 | `hardware/kernel/config.reference` | `.config` completo del kernel `6.18.60wifi+`, verificato rispetto al modulo installato; configurazione di compilazione distinta dal file di boot |
 | [`hardware/3d`](../../hardware/3d) | [Base Pi 5, piastra Wi-Fi a otto antenne e copertura USB](HARDWARE.md#modelli-3d) in STL e OpenSCAD |
 | `config/i18n.sh` | Testi dei log italiani/inglesi e selezione sicura della lingua; nessun processo esterno per riga |
-| `config/recovery/runtime_i18n.py` | Traduzione dei messaggi diagnostici Python; codici di stato invariati |
 | `i18n/logs.json`, `i18n/en.json` | Cataloghi di riferimento delle traduzioni; i file runtime pronti sono già distribuiti |
 
 </details>
@@ -258,14 +258,19 @@ docker compose up -d --force-recreate
 Un semplice restart non aggiorna le variabili Compose. La scelta copre nuove righe di avvio, healthcheck, DNS/DHCP, hostapd, bootstrap web e recupero Ethernet.
 
 - `config/i18n.sh` traduce i messaggi Bash senza un processo esterno per riga.
-- `config/recovery/runtime_i18n.py` gestisce la diagnostica Python.
 - I commenti sono bilingui e le opzioni disattivate restano leggibili.
 - JSON/codici macchina, output nativo dei programmi terzi e sessione SSH mantengono il proprio formato; lo storico non viene riscritto.
 - `start_system.sh` legge la lingua da `.env` come dati; una variabile già esportata ha precedenza.
 
-Le traduzioni e i cataloghi di riferimento sono inclusi. Per personalizzare i testi, modificare i file runtime interessati: HTML italiano nel Dockerfile, risorse inglesi in `i18n/en`, log Bash in `config/i18n.sh`, diagnostica Python in `runtime_i18n.py`. Non occorrono Node.js, npm o generatori per installare o avviare la release.
+Le traduzioni e i cataloghi di riferimento sono inclusi. Per personalizzare i testi, modificare i file runtime interessati: HTML italiano nel Dockerfile, risorse inglesi in `i18n/en`, log Bash in `config/i18n.sh`. Non occorrono Node.js, npm o generatori per installare o avviare la release.
 
-Con rete stabile compaiono circa ogni tre minuti due messaggi indipendenti: `[OK] IP: … - GW: … - WAN: UP` e `[OK] Healthcheck superato.` Il primo richiede una risposta al ping attraverso l’interfaccia configurata. Se nessuno dei tre indirizzi risponde, il log riporta `nessuna risposta ai ping`. Il secondo conferma che Wi-Fi, DHCP e rotte LAN hanno superato i controlli locali. I cambiamenti e il recupero vengono registrati quando sono rilevati.
+Con rete stabile il log riporta circa ogni tre minuti l’esito WAN e il controllo locale di Wi-Fi, DHCP e rotte LAN. Sono indipendenti. La [diagnostica WAN](RETE.md#sonde-wan) riusa le misure del pannello per il log. La sola assenza di risposte esterne non riavvia la rete.
+
+### Statistiche e supervisione
+
+Il Dockerfile installa gli ingressi CGI per `web`, `it` ed `en` e compone i file JS e CSS dai sorgenti. Per cambiare la raccolta o la cache basta modificare [stats.sh](../../config/wifi/stats.sh). Le richieste contemporanee condividono la raccolta. I dati sono riutilizzati per 850 ms per lingua. Dopo un cambio di radio, una nuova associazione o l’azzeramento dei contatori, i valori di velocità interessati restano sconosciuti fino alla misura successiva.
+
+I dieci moduli Python dell’applicazione sono in `config/wifi/`. Il supervisore e il processo che controlla le radio restano separati. `diagnostics.py` senza argomenti stampa le metriche. Solo `supervise.sh` avvia la supervisione con `--supervise`. Il recupero Ethernet resta autonomo in Bash.
 
 ## Aggiornamenti e arresto
 

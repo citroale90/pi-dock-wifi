@@ -176,8 +176,9 @@
       local.candidate=null;local.trial=null;
     }
     local.seconds=Math.max(0,(local.until||0)-now());
-    local.diagnostics={at:now(),checks:{wifi:true,bridge:true,dhcp:true,dns:true,pihole:true,route:true,gateway:true,
-      lookup:local.config.lookup?true:null,modem:local.config.modem?true:null,internet:local.config.probes?true:null,secondary:null},conntrack:11,rate:42.7,latency:24,extra:3,gateway_ms:0.6,
+    const probes=Number(local.config.interval)>0 && local.config.probes ? local.config.probes.split(',').length : 0;
+    local.diagnostics={at:now(),wan:{total:probes,replies:probes},checks:{wifi:true,bridge:true,dhcp:true,dns:true,pihole:true,route:true,gateway:true,
+      lookup:local.config.lookup?true:null,modem:local.config.modem?true:null,internet:probes?true:null,secondary:null},conntrack:11,rate:42.7,latency:probes?24:null,extra:probes?3:null,gateway_ms:0.6,
       link:{at:now(),snr:9,rtt:28,idle:24,quality:'normal',online:true},cpu_wait:0.4,
       hourly:Array.from({length:48},(_,i)=>({at:(Math.floor(now()/3600)-Math.floor(i/2))*3600,
         iface:'wlan'+(i%2),freq:i%2?5180:2437,busy:i%2?14+i%9:i===6?81:47+i%11,

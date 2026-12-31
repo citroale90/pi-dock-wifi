@@ -12,9 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "config/wifi"))
 import router
 import diagnostics as diag
 import insights
-import network
 import storage
-import install
 
 
 class CombinedDiagnostics(unittest.TestCase):
@@ -180,9 +178,9 @@ class SafeMode(unittest.TestCase):
             router.parse(self.base + "interval=34\n")
 
     def test_original_no_calls(self):
-        with patch.object(network, "run", side_effect=AssertionError):
-            network.change(self.default, None)
-            network.change(self.proposed, self.default)
+        with patch.object(router, "run", side_effect=AssertionError):
+            router.change(self.default, None)
+            router.change(self.proposed, self.default)
 
     def test_filter(self):
         c = dict(
@@ -192,23 +190,23 @@ class SafeMode(unittest.TestCase):
             forwards="udp/9000",
             block="192.0.2.2,2001:db8::/64",
         )
-        v4 = network.overlay(c, 4, "wan0")
-        v6 = network.overlay(c, 6, "wan0")
-        text = network.ruleset("", v4)
+        v4 = router.overlay(c, 4, "wan0")
+        v6 = router.overlay(c, 6, "wan0")
+        text = router.ruleset("", v4)
         self.assertNotIn("2001:", text)
-        self.assertIn("2001:", network.ruleset("", v6))
+        self.assertIn("2001:", router.ruleset("", v6))
         self.assertIn("--dport 443", text)
         self.assertIn("--dport 9000", text)
         self.assertEqual(text.count("-I "), 2)
         self.assertNotIn("-F FORWARD", text)
         self.assertEqual(
-            network.ruleset("", network.overlay(self.default, 4, "wan0")), ""
+            router.ruleset("", router.overlay(self.default, 4, "wan0")), ""
         )
         self.assertEqual(v4["INPUT"][-1], "-i wan0 -j DROP")
 
     def test_idempotent(self):
         c = dict(self.default, block="192.0.2.55")
-        target = network.overlay(c, 4, "uplink")
+        target = router.overlay(c, 4, "uplink")
         hook = "-A FORWARD -m comment --comment pdw17 -j pdw17-FORWARD\n"
         rows = (
             "-N pdw17-FORWARD\n"
@@ -217,15 +215,15 @@ class SafeMode(unittest.TestCase):
             + target["FORWARD"][0]
             + "\n"
         )
-        self.assertEqual(network.ruleset(rows, target), "")
-        diff = network.ruleset(rows + hook, target)
+        self.assertEqual(router.ruleset(rows, target), "")
+        diff = router.ruleset(rows + hook, target)
         self.assertEqual(diff.count("-D "), 2)
         self.assertEqual(diff.count("-I "), 1)
         self.assertNotIn(
-            "-I ", network.ruleset(rows, network.overlay(self.default, 4, "uplink"))
+            "-I ", router.ruleset(rows, router.overlay(self.default, 4, "uplink"))
         )
         with self.assertRaises(ValueError):
-            network.ruleset(rows + "-A INPUT -j pdw17-FORWARD\n", target)
+            router.ruleset(rows + "-A INPUT -j pdw17-FORWARD\n", target)
 
     def test_no_route_change_on_single_loss(self):
         c = dict(self.default, backup="wan2", failover="yes")
@@ -235,30 +233,30 @@ class SafeMode(unittest.TestCase):
         ]
         with (
             patch.dict(os.environ, INTERNET="wan"),
-            patch.object(network, "routes", return_value=routes),
-            patch.object(network, "run") as cmd,
+            patch.object(router, "routes", return_value=routes),
+            patch.object(router, "run") as cmd,
         ):
             streak = {}
             for a, b in [(False, True), (False, False), (False, True), (False, True)]:
-                network.switch(c, a, b, streak)
+                router.switch(c, a, b, streak)
             cmd.assert_not_called()
-            network.switch(c, False, True, streak)
+            router.switch(c, False, True, streak)
             self.assertEqual(cmd.call_count, 1)
             routes.append(
                 dict(dev="wan2", protocol="199", metric=5, gateway="192.0.2.1")
             )
-            network.switch(c, False, True, streak)
+            router.switch(c, False, True, streak)
             self.assertEqual(cmd.call_count, 1)
             for i in range(3):
-                network.switch(c, True, False, streak)
+                router.switch(c, True, False, streak)
             self.assertIn("del", cmd.call_args.args)
 
     def test_consent(self):
         with patch.object(diag, "ping", side_effect=AssertionError):
-            self.assertEqual(diag.probe("wan", ""), (None, None))
+            self.assertEqual(diag.probe("wan", ""), (None, None, 0))
         self.assertIsNone(diag.modem("192.0.2.1", ""))
         self.assertIn(
-            "deny all;", network.snippet(dict(self.default, admin="192.0.2.1"))
+            "deny all;", router.snippet(dict(self.default, admin="192.0.2.1"))
         )
 
     def test_surveys(self):
@@ -267,20 +265,11 @@ class SafeMode(unittest.TestCase):
         self.assertFalse(diag.channels({"ap": points}, 800))
 
     def test_assets(self):
-        root = self.store.run
-        web = root / "var/www/status"
-        app = root / "opt/pi-dock-wifi/wifi"
-        nginx = root / "etc/nginx/nginx.conf"
-        for p in (web, app, nginx.parent):
-            p.mkdir(parents=True)
-        for ext in ("js", "css"):
-            (app / ("router." + ext)).write_text("extra\n")
-            (web / ("insights." + ext)).write_text("base\n")
-        nginx.write_text("listen 8888;\n")
-        for _ in range(2):
-            install.router_assets(root)
-        self.assertEqual(nginx.read_text().count("include"), 1)
-        self.assertEqual((web / "insights.js").read_text().count("extra"), 1)
+        image = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text()
+        self.assertEqual(image.count("include /var/lib/pi-dock-wifi/wifi/.web/*.inc;"), 1)
+        self.assertEqual(image.count("/* PDW router panel */"), 1)
+        self.assertIn('>"$web/insights.$ext"', image)
+        self.assertNotIn('>>"$web/insights.$ext"', image)
 
     def test_usage(self):
         now = int(time.time())

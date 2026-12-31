@@ -11,7 +11,10 @@ PANEL = """    <section id="wifiWatch" aria-live="off"></section>
     <link rel="stylesheet" href="/wifi-watch.css">\n    <link rel="stylesheet" href="/router-live.css">
     <script defer src="/wifi-watch.js"></script>
 """
-IMAGE = """
+# One installation block for fresh images and upgrade overlays.
+MARKER = "# Wi-Fi data plane observer."
+IMAGE = "\n" + MARKER + (ROOT / "Dockerfile").read_text().split(MARKER, 1)[1]
+LEGACY = """
 # Wi-Fi data plane observer. Use the existing Python runtime and FastCGI session.
 COPY config/wifi/ /opt/pi-dock-wifi/wifi/
 RUN cd /opt/pi-dock-wifi/wifi && \\
@@ -219,6 +222,9 @@ def overlay(root):
         )
         .replace("radio, aggiornata ogni due secondi", "radio, aggiornata ogni secondo")
     )
+    directive = "include /var/lib/pi-dock-wifi/wifi/.web/*.inc;"
+    if directive not in docker:
+        docker = edit(docker, "listen 8888;", "listen 8888;\n        " + directive)
     if "auth_request /_dashboard_auth;" not in docker:
         raise ValueError("Already integrated or authentication missing")
     for anchor in (
@@ -240,16 +246,17 @@ def overlay(root):
         if "language.js language.css wifi-watch.js" in docker:
             compose = get("docker-compose.yml")
             if (
-                not (
-                    docker.endswith(IMAGE)
-                    or docker.endswith(IMAGE.rsplit("COPY config/iptables/", 1)[0])
+                not any(
+                    docker.endswith((block, block.rsplit("COPY config/iptables/", 1)[0]))
+                    for block in (IMAGE, LEGACY)
                 )
                 or MOUNT not in compose
                 or "|wifi)" not in docker
             ):
                 raise ValueError("Check custom 1.4/1.5 image or Wi-Fi mount")
-            if not docker.endswith(IMAGE):
-                result["Dockerfile"] = docker + IMAGE.splitlines(keepends=True)[-1]
+            merged = docker[:docker.index(MARKER)].rstrip() + "\n" + IMAGE
+            if merged != get("Dockerfile"):
+                result["Dockerfile"] = merged
             updated = compose
             for version in ("1.4.0", "1.4.1", "1.5.0", "1.6.0"):
                 updated = updated.replace(
@@ -269,7 +276,7 @@ def overlay(root):
         target = docker.index("# Wi-Fi data plane observer.")
         tail = docker[target:]
         if "insights.js" in docker:
-            expected = IMAGE.lstrip().replace("language.js language.css ", "")
+            expected = LEGACY.lstrip().replace("language.js language.css ", "")
             if tail not in (expected, expected.rsplit("COPY config/iptables/", 1)[0]):
                 raise ValueError("Custom image steps, manual merge required")
             result["Dockerfile"] = docker[:target] + IMAGE.lstrip()

@@ -2,6 +2,9 @@
 
 ## In sviluppo / Unreleased
 
+- IT · Un solo sorgente Bash per statistiche e cache, preparazione dei file nel Dockerfile e recupero Ethernet in `monitor_ip.sh`. Le sonde WAN alimentano pannello e log. I dieci moduli Python sono raccolti in `config/wifi/`. Restano invariati i percorsi dei file di configurazione.
+- EN · One Bash collector and cache, explicit asset assembly in the Dockerfile and Ethernet recovery in `monitor_ip.sh`. The WAN log reuses dashboard measurements. All ten runtime Python modules are under `config/wifi/`. Configuration paths are unchanged.
+
 - IT · Pi-hole controlla le risposte locali e limita i tentativi di recupero. Il firewall protegge le porte DNS e web di Pi-hole anche in IPv6. La diagnostica distingue DNS locale, risoluzione esterna, porta del modem e latenza WAN. Cache dnsmasq da 512 voci e compilazioni a priorità ridotta.
 - EN · Pi-hole validates local replies and limits recovery attempts. IPv4 and IPv6 rules protect its DNS and web ports. Diagnostics distinguish local DNS, external lookups, gateway port reachability and WAN latency. The dnsmasq template caches 512 entries and builds run at lower priority.
 

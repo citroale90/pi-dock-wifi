@@ -93,7 +93,8 @@ class Rig(unittest.TestCase):
         self.p(worker, "WPS", base / "wps")
         worker.START.write_text(TOKEN)
         self.p(worker, "revision", lambda: ())
-        self.p(worker, "timestamp", lambda: self.clock + self.t)
+        # Monotonic waits can be fractional. The real ledger stores int(time.time()).
+        self.p(worker, "timestamp", lambda: int(self.clock + self.t))
         self.p(worker.time, "monotonic", lambda: self.t)
         self.p(worker.time, "sleep", self.advance)
         self.p(worker.insights, "environment", lambda r: {})
@@ -368,6 +369,7 @@ class Rig(unittest.TestCase):
         self.assertEqual([c for _, c, _ in self.ops], ["disable", "enable", "enable"])
 
     def test_cooldown_restart_and_hourly(self):
+        self.advance(0.25)
         self.ticks(4)
         self.assertEqual(self.w.limit(HIGH), "cooldown")
         self.restart()
@@ -415,7 +417,7 @@ class Rig(unittest.TestCase):
 
     def test_manual_result_only_published_after_scan(self):
         self.ticks(1)
-        request = dict(iface=HIGH, id="test", at=self.clock + self.t, epoch=self.w.epoch, action="check")
+        request = dict(iface=HIGH, id="test", at=worker.timestamp(), epoch=self.w.epoch, action="check")
         with patch.object(self.w, "scan", side_effect=lambda _: self.assertIsNone(self.w.last_request)):
             self.w.request(request)
         self.assertEqual(self.w.last_request, dict(id="test", result="checked"))
@@ -425,7 +427,7 @@ class Rig(unittest.TestCase):
     def test_manual_check_never_cycles(self):
         self.ticks(3)
         self.w.request(
-            dict(iface=HIGH, id="test", at=self.clock + self.t, epoch=self.w.epoch, action="check")
+            dict(iface=HIGH, id="test", at=worker.timestamp(), epoch=self.w.epoch, action="check")
         )
         self.assertFalse(self.ops)
 
@@ -487,7 +489,7 @@ class Rig(unittest.TestCase):
         self.advance(31)
         self.w.request(request)
         self.assertFalse(self.ops)
-        request.update(at=self.clock + self.t)
+        request.update(at=worker.timestamp())
         self.radios[HIGH]["clients"].pop(MACS[0])
         self.w.request(request)
         self.assertFalse(self.ops)
@@ -507,7 +509,7 @@ class Rig(unittest.TestCase):
             action="recover",
             iface=HIGH,
             clients=self.w.views[HIGH]["clients"],
-            at=self.clock + self.t,
+            at=worker.timestamp(),
             epoch=self.w.epoch,
         )
         (self.store.state / "maintenance").touch()

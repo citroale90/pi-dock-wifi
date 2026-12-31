@@ -7,16 +7,19 @@ import json
 import os
 import ipaddress
 import re
+import select
+import signal
 import socket
+import sys
+import threading
 import statistics
 import subprocess
 import time
 from pathlib import Path
 
 import insights
-import network
-from router import Control
-from storage import IFACE, Store, atomic, read
+import router
+from storage import IFACE, Store, atomic, console, read
 
 ERRORS = (
     OSError,
@@ -60,20 +63,21 @@ def reachable(value):
 
 
 def probe(dev, targets):
+    # Una sola misura per destinazione, condivisa da pannello e log WAN.
     if not dev or not targets:
-        return None, None
+        return None, None, 0
     readings = [maybe(ping, dev, address) for address in targets.split(",")]
     ok = [n for n in readings if reachable(n)]
     if ok:
-        return True, min(ok)
-    return (False if all(n is False for n in readings) else None), None
+        return True, min(ok), len(ok)
+    return (False if all(n is False for n in readings) else None), None, 0
 
 
 def dns(ip, port, host):
     if not ip:
         return None
     result = maybe(
-        network.run, "dig",
+        router.run, "dig",
         "+time=1",
         "+tries=1",
         "+noall",
@@ -152,14 +156,14 @@ def modem(gateway, endpoint):
 
 
 def local_address(dev):
-    interfaces = json.loads(network.run("ip", "-j", "-4", "addr", "show", "dev", dev))
+    interfaces = json.loads(router.run("ip", "-j", "-4", "addr", "show", "dev", dev))
     return next(
         row["local"] for row in interfaces[0]["addr_info"] if row["scope"] == "global"
     )
 
 
 def dhcp():
-    return "dnsmasq" in network.run("ss", "-H", "-lunp", "sport = :67")
+    return "dnsmasq" in router.run("ss", "-H", "-lunp", "sport = :67")
 
 
 def usage():
@@ -268,12 +272,12 @@ def sample(store, c, prior):
     radios = status.get("radios", {})
     live = insights.combined(store)
     main = os.getenv("INTERNET")
-    routes = maybe(network.routes) or []
+    routes = maybe(router.routes) or []
     gw = next(
         (
             r.get("gateway")
             for r in routes
-            if r.get("dev") == main and not network.owned(r, main)
+            if r.get("dev") == main and not router.owned(r, main)
         ),
         None,
     )
@@ -301,7 +305,7 @@ def sample(store, c, prior):
             )
         ]
         primary, secondary, rtt, resolver, filter_dns, lookup, api = [t.result() for t in tasks]
-    internet, latency = primary or (None, None)
+    internet, latency, replies = primary or (None, None, 0)
     alternate = (secondary or (None, None))[0]
     stats = Path("/sys/class/net") / str(main) / "statistics"
     total = sum(
@@ -359,6 +363,10 @@ def sample(store, c, prior):
     return dict(
         at=now,
         checks=checks,
+        # No client data or target addresses in the shared summary.
+        wan=dict(interface=main, gateway=gw, interval=interval, replies=replies,
+                 total=len(c["probes"].split(",")) if c["probes"] else 0,
+                 standard=set(c["probes"].split(",")) == {"1.1.1.1", "9.9.9.9"}),
         link=link,
         issues=causes(checks, carrier, link, radios if fresh else {}),
         slow=slow,
@@ -373,7 +381,7 @@ def sample(store, c, prior):
         trend=recent[-120:],
         conntrack=maybe(usage),
         channels=channels(live.get("series", {}), now),
-        fallback=any(network.owned(r, c["backup"]) for r in routes),
+        fallback=any(router.owned(r, c["backup"]) for r in routes),
     )
 
 
@@ -391,7 +399,7 @@ class Monitor:
     """Driven by the existing supervisor heartbeat. Probes never delay a rollback."""
 
     def __init__(self):
-        self.control = Control(Store())
+        self.control = router.Control(Store())
         self.path = self.control.store.run / "path.json"
         self.alive = self.control.store.run / "router-alive.json"
         self.last = self.job = None
@@ -420,7 +428,7 @@ class Monitor:
         try:
             ctl = self.control
             if not self.beat or ctl.pending.exists():
-                ctl.tick(network.change, first=not self.beat)
+                ctl.tick(router.change, first=not self.beat)
             if not self.beat or now - self.beat >= 10:
                 atomic(self.alive, {"at": int(time.time())})
                 self.beat = now
@@ -440,7 +448,7 @@ class Monitor:
                         with lock(ctl.mutex):
                             if not ctl.pending.exists():
                                 checks = result["checks"]
-                                network.switch(
+                                router.switch(
                                     c,
                                     checks["internet"],
                                     checks["secondary"],
@@ -459,7 +467,8 @@ class Monitor:
         except Exception:
             self.streak.clear()
             self.retry = now + 5
-            print("[router] control or diagnostic unavailable, retrying", flush=True)
+            console("WARN", "Controllo o diagnostica del router non disponibile. Riprovo.",
+                    "Router control or diagnostics unavailable. Retrying.")
 
     def close(self):
         self.pool.shutdown(wait=False)
@@ -471,8 +480,83 @@ class Monitor:
                 self.standby.wait(timeout=3)
         self.alive.unlink(missing_ok=True)
         if self.control.pending.exists():
-            self.control.tick(network.change, stop=True)
+            self.control.tick(router.change, stop=True)
+
+
+
+
+# -----------------------------------------------------------------------------
+# Supervisione del solo osservatore Wi-Fi / Wi-Fi worker supervision
+# -----------------------------------------------------------------------------
+STOP = threading.Event()
+ROOT = Path(__file__).resolve().parent
+
+
+def running():
+    return (
+        not STOP.is_set()
+        and Path("/tmp/startup_complete").is_file()
+        and not Path("/tmp/shutdown_in_progress").exists()
+    )
+
+
+def supervise(program, timeout=180, grace=20, active=running, monitor=None):
+    rd, wr = os.pipe()
+    try:
+        proc = subprocess.Popen(
+            program, env={**os.environ, "PDW_HEARTBEAT": str(wr)}, pass_fds=(wr,)
+        )
+    finally:
+        os.close(wr)
+    try:
+        last = time.monotonic()
+        while active() and proc.poll() is None:
+            if monitor:
+                monitor.poll()
+            if select.select([rd], [], [], min(1, timeout))[0]:
+                if not os.read(rd, 1024):
+                    break
+                last = time.monotonic()
+            if time.monotonic() - last > timeout:
+                console("WARN", "Monitor Wi-Fi senza risposta. Riavvio del solo monitor.",
+                        "Wi-Fi monitor unresponsive. Restarting the monitor only.")
+                break
+    finally:
+        os.close(rd)
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+    return proc.returncode
 
 
 if __name__ == "__main__":
-    print("\n".join(metrics(read(Store().run / "path.json", {}))))
+    if len(sys.argv) == 1:
+        print("\n".join(metrics(read(Store().run / "path.json", {}))))
+        raise SystemExit(0)
+    if sys.argv[1:] != ["--supervise"]:
+        raise SystemExit(2)
+
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, lambda *_: STOP.set())
+
+    monitor = Monitor()
+    try:
+        while running():
+            code = supervise([sys.executable, "-EB", str(ROOT / "worker.py")], monitor=monitor)
+            if running():
+                if code:
+                    console("WARN", f"Monitor Wi-Fi interrotto (codice {code}). Riprovo tra 10s.",
+                            f"Wi-Fi monitor exited (code {code}). Retrying in 10s.")
+                for _ in range(10):
+                    monitor.poll()
+                    if STOP.wait(1):
+                        break
+    finally:
+        monitor.close()
+    # Lo zero identifica un arresto richiesto tramite segnale.
+    if not STOP.is_set():
+        raise SystemExit(1)

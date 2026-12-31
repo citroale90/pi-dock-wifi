@@ -144,3 +144,11 @@ python3 tools/profile.py ipv6 config/dhcp/dnsmasq.conf ../dnsmasq.candidate
 Keep private backups of settings, state and the previous image before maintenance. For static files use `umask 077` and `tar -cf ../router-config.tar config .env docker-compose.yml Dockerfile` with an unused name. Verify with `tar -tf`. Restore into an empty directory first. Back up persistent state and Pi-hole data separately for consistency. See [selective upgrade](WATCHDOG.md#update-verification-and-rollback).
 
 `podman exec pi-dock-wifi python3 -EB /opt/pi-dock-wifi/wifi/diagnostics.py` prints the latest sample in Prometheus text format without addresses, clients or keys. An existing collector can write a temporary file and rename it to `pdw.prom` for node_exporter. With an existing SNMPv3 agent, use `extend` to run a local read-only file reader. Keep container sockets away from the agent. Check `pdw_sample_timestamp_seconds` before using a sample.
+
+### WAN probes
+
+In **Network diagnostics**, “WAN probes 1/2” means one of two destinations replied. Latency is the best valid response. A measurement error with no valid responses remains unknown.
+
+`monitor_ip.sh` checks Ethernet about every 15 seconds. The WAN log reuses `path.json` only for the same interface and gateway, after the last link change. Samples expire after the configured interval plus 10 seconds, capped at 70 seconds. If both `1.1.1.1` and `9.9.9.9` time out but `8.8.8.8` answers, a warning records the difference. This third reply never changes metrics or failover decisions.
+
+Missing, expired or incompatible samples, including when `probes=` or `interval=0`, leave the original independent check in place. It tries `1.1.1.1`, `8.8.8.8`, then `9.9.9.9` until the first reply. Run `/bin/monitor_ip.sh --report` for the same direct check or `--snapshot` for local state only. Neither command initiates recovery.

@@ -12,7 +12,7 @@ import insights
 import policy
 import radio
 import repeater
-from storage import IFACE, Store, atomic, lock, read
+from storage import IFACE, Store, atomic, console, lock, read
 
 HEALTH = Path("/var/lock/healthcheck.lock")
 CONTROL = Path(os.environ.get("HOSTAPD_LOCK_FILE", "/tmp/hostapd_ctl.lock"))
@@ -79,10 +79,14 @@ def brief(name, message):
     # only interface state changes and fixed operation names. Closing stdout
     # must not interrupt a radio re-enable.
     if IFACE.fullmatch(name):
-        try:
-            print(f"[wifi-watch] {name} {message}", flush=True)
-        except (OSError, ValueError):
-            pass
+        level = "INFO"
+        if "state=HEALTHY" in message:
+            level = "OK"
+        elif "state=FAILED" in message:
+            level = "ERROR"
+        elif any(k in message for k in ("state=BLOCKED", "state=DEGRADED", "event=anomaly", "event=start")):
+            level = "WARN"
+        console(level, f"Wi-Fi {name} - {message}")
 
 
 class Worker:
@@ -891,5 +895,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        print("Wi-Fi watchdog suspended:", type(exc).__name__, flush=True)
+        console("ERROR", "Monitor Wi-Fi sospeso - " + type(exc).__name__,
+                "Wi-Fi monitor paused - " + type(exc).__name__)
         raise SystemExit(1)

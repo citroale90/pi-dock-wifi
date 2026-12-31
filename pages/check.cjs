@@ -59,6 +59,7 @@ async function main() {
         await panel.locator(':scope > summary').click();
         await panel.locator('[data-state=ok]').first().waitFor();
         await panel.locator('.pdw-hours > summary').click();
+        assert.match(await panel.innerText(),/WAN probes 2\/2|Sonde WAN 2\/2/);
         const findings=panel.locator('.pdw-findings');
         assert.match(await findings.innerText(),/Standby Wi-Fi · wlan3 · Ready|Wi-Fi di riserva · wlan3 · In attesa/);
         for(const [phase,label] of [['unavailable',/Unavailable|Non disponibile/],
