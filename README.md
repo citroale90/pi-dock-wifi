@@ -11,7 +11,7 @@
 
 [**Demo interattiva**](https://citroale90.github.io/pi-dock-wifi/) · La demo si apre in inglese. Scegli **IT** accanto al tema per passare all’italiano. Dati e comandi sono simulati nel browser. Ricarica per azzerare le prove.
 
-**[Novità della 1.8.2](CHANGELOG.md)** · [Release 1.8.2](https://github.com/citroale90/pi-dock-wifi/releases/tag/v1.8.2) · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) · [Wi-Fi di riserva](docs/it/RISERVA.md)
+**[Novità della 1.8.3](CHANGELOG.md)** · [Release 1.8.3](https://github.com/citroale90/pi-dock-wifi/releases/tag/v1.8.3) · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) · [Wi-Fi di riserva](docs/it/RISERVA.md)
 
 Nella demo, apri **Risorse → Diagnostica di rete → SSH verso Pi Modem**. Confronta le due LAN con NAT e NetBird. Solo una connessione locale riconosciuta lascia terminare una misura già in corso. [Configurazione facoltativa](docs/it/RETE.md#ssh-verso-pi-modem).
 

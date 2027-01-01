@@ -260,7 +260,7 @@ def overlay(root):
             updated = compose
             for version in ("1.4.0", "1.4.1", "1.5.0", "1.6.0"):
                 updated = updated.replace(
-                    f"image: pi-dock-wifi:{version}\n", "image: pi-dock-wifi:1.8.2\n"
+                    f"image: pi-dock-wifi:{version}\n", "image: pi-dock-wifi:1.8.3\n"
                 )
             if updated != compose:
                 result["docker-compose.yml"] = updated
@@ -284,7 +284,7 @@ def overlay(root):
                 result["i18n/en/index.html"] = get("i18n/en/index.html")
             compose = get("docker-compose.yml")
             newer = compose.replace(
-                "image: pi-dock-wifi:1.3.0\n", "image: pi-dock-wifi:1.8.2\n"
+                "image: pi-dock-wifi:1.3.0\n", "image: pi-dock-wifi:1.8.3\n"
             )
             if newer != compose:
                 result["docker-compose.yml"] = newer
@@ -296,7 +296,7 @@ def overlay(root):
             result["i18n/en/index.html"] = html(get("i18n/en/index.html"))
         compose = get("docker-compose.yml")
         updated = compose.replace(
-            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.8.2\n"
+            "image: pi-dock-wifi:1.1.0\n", "image: pi-dock-wifi:1.8.3\n"
         )
         if updated != compose:
             result["docker-compose.yml"] = updated
@@ -350,7 +350,7 @@ def overlay(root):
     mount = "    - ./state/uplink:/var/lib/pi-dock-wifi/uplink"
     compose = edit(compose, mount, mount + "\n" + MOUNT)
     result["docker-compose.yml"] = compose.replace(
-        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.8.2\n"
+        "image: pi-dock-wifi:1.0.0\n", "image: pi-dock-wifi:1.8.3\n"
     )
     return with_languages(root, result)
 

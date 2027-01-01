@@ -11,7 +11,7 @@
 
 [**Interactive demo**](https://citroale90.github.io/pi-dock-wifi/) · The demo starts in English. Switch to Italian next to the theme control. Data and actions are simulated in your browser. Reload to reset the simulation.
 
-**[What’s new in 1.8.2](CHANGELOG.md)** · [Release 1.8.2](https://github.com/citroale90/pi-dock-wifi/releases/tag/v1.8.2) · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback) · [Standby Wi-Fi](docs/en/STANDBY.md)
+**[What’s new in 1.8.3](CHANGELOG.md)** · [Release 1.8.3](https://github.com/citroale90/pi-dock-wifi/releases/tag/v1.8.3) · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback) · [Standby Wi-Fi](docs/en/STANDBY.md)
 
 In the demo, open **Resources → Network diagnostics → SSH to Pi Modem**. Compare two LANs with NAT and NetBird. Only a recognized local connection lets an ongoing measurement finish. [Optional setup](docs/en/NETWORK.md#ssh-to-pi-modem).
 

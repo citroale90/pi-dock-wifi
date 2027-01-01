@@ -1,12 +1,12 @@
 [Guide](GUIDE.md) · [Italiano](../it/WATCHDOG.md) · [Dashboard](DASHBOARD.md) · [Changelog](../../CHANGELOG.md)
 
-# Wi-Fi watchdog 1.8.2
+# Wi-Fi watchdog 1.8.3
 
 A responsive hostapd control socket cannot prove that a station can receive replies from the gateway. The dashboard now separates AP state from real local connectivity. The worker shares the existing container and uses its Python runtime, Linux packet sockets, iproute2, iw, ping and hostapd_cli. It needs no new capabilities, container engine API or Internet access.
 
 ## First-time setup
 
-For a new installation in **Monitor only** mode, run this from the 1.8.2 source directory before starting Compose. The default without a settings file is `auto`. The command preserves existing settings. For migration follow the upgrade procedure below.
+For a new installation in **Monitor only** mode, run this from the 1.8.3 source directory before starting Compose. The default without a settings file is `auto`. The command preserves existing settings. For migration follow the upgrade procedure below.
 
 ```bash
 sudo install -d -m 700 state/wifi
@@ -107,6 +107,8 @@ Green means local responses, yellow suspicion, orange degradation, red confirmed
 Reference devices have priority. A single failure can raise suspicion only. The bind `./state/wifi` preserves `settings.json`, `ledger.json`, `history.json` (40 interventions) and rotating `events.jsonl`. Records may contain private IP and MAC addresses. Kernel warnings are reduced to timestamps and approved codes. Keep these files private and never clear the ledger to bypass the guards. The status and command queue under `/run/pi-dock-wifi/wifi` are temporary. A missing bind or unreadable ledger suspends the worker. For maintenance, create `state/wifi/maintenance`, wait for the UI to confirm and existing work to finish, then remove only that marker when done. Coordinate the legacy service healthcheck separately.
 
 ## Update, verification and rollback
+
+**From 1.8.2** back up local files and review [the 1.8.3 changes](https://github.com/citroale90/pi-dock-wifi/compare/v1.8.2...v1.8.3). Merge the Podman and radio naming sections into `start_system.sh`. Check the boot profile with `bash start_system.sh --check-wifi`. Archive the old scripts in `provision/` only after checking that no local procedure still calls them. Updating the host script alone does not require recreating the container. If rebuilding, update the Dockerfile and Compose image version to 1.8.3 together.
 
 **From 1.8.1** back up the configuration and image. Review [the 1.8.2 changes](https://github.com/citroale90/pi-dock-wifi/compare/v1.8.1...v1.8.2) and merge the new image tag, four Compose variables and section 3.0 of `iptables-rules.sh` before masquerading. Keep local rules and your dnsmasq and hostapd files. Enable [SSH to Pi Modem](NETWORK.md#ssh-to-pi-modem) only after verifying routes. Check `docker compose config -q`. In a maintenance window run `docker compose up -d --build --no-deps pi-dock-wifi`. Wi-Fi and DHCP will pause briefly.
 

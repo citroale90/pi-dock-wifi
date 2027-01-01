@@ -84,7 +84,7 @@ To disable, clear the LAN fields on both systems. Update the modem first and the
 ```bash
 docker run --rm --network none --cap-drop ALL --cap-add NET_ADMIN \
   -v "$PWD/config/iptables/iptables-rules.sh:/rules.sh:ro" \
-  -v "$PWD/tests/modem-ssh.sh:/test.sh:ro" --entrypoint bash pi-dock-wifi:1.8.2 /test.sh /rules.sh
+  -v "$PWD/tests/modem-ssh.sh:/test.sh:ro" --entrypoint bash pi-dock-wifi:1.8.3 /test.sh /rules.sh
 ```
 
 ## Customize the example network

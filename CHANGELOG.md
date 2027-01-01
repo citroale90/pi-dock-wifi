@@ -1,5 +1,10 @@
 # Pi-Dock-Wifi
 
+## 1.8.3 · 2027-01-01
+
+- IT · `start_system.sh` include la [preparazione di Podman](docs/it/GUIDA.md#podman) e l’assegnazione dei nomi alle radio. Installa solo i pacchetti mancanti dai repository di sistema, senza fissare una versione. La cartella `provision/` non è più necessaria.
+- EN · `start_system.sh` now handles [Podman setup](docs/en/GUIDE.md#podman) and radio naming. It installs only missing packages from the distribution repositories without pinning a version. The `provision/` directory is no longer needed.
+
 ## 1.8.2 · 2027-01-01
 
 - IT · [SSH verso Pi Modem](docs/it/RETE.md#ssh-verso-pi-modem) può conservare l’origine delle LAN configurate. L’opzione è disattivata per impostazione predefinita. Il ripristino delle regole elimina le eccezioni superate. La demo confronta due LAN, NAT e VPN.
