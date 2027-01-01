@@ -273,7 +273,7 @@ All ten runtime Python modules live in `config/wifi/`. The supervisor and radio 
 
 ## Updates and shutdown
 
-To upgrade a configured router from 1.0, 1.1, 1.3, 1.4.x, 1.5.0, 1.6.0, 1.7.0 or 1.8.0 to **1.8.1**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
+To upgrade a configured router from 1.0, 1.1, 1.3, 1.4.x, 1.5.0, 1.6.0, 1.7.0, 1.8.0 or 1.8.1 to **1.8.2**, follow the [selective upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Keep private copies of the old configuration and image. Recreating `pi-dock-wifi` briefly interrupts Wi-Fi. The commands below cover maintenance of the full stack.
 
 ```sh
 # Official Pi-hole image: the tag remains the one declared in Compose.

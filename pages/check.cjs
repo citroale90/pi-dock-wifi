@@ -58,6 +58,14 @@ async function main() {
         const panel=page.locator('#pdw-router');
         await panel.locator(':scope > summary').click();
         await panel.locator('[data-state=ok]').first().waitFor();
+        const ssh=panel.locator('#demoSSH');
+        const result=panel.locator('.pdw-path-form small[role=status]');
+        for(const [path,source] of [['lan1','10.21.0.5'],['lan2','10.22.0.5'],['mixed','10.21.0.5 + 10.80.0.2'],['vpn','10.80.0.2'],['nat','10.80.0.2']]){
+          await ssh.selectOption(path);
+          const text=await result.innerText();
+          assert.ok(text.includes(source));
+          assert.ok(text.includes(path.startsWith('lan')?(lang==='en'?'continues':'prosegue'):(lang==='en'?'stops':'ferma')));
+        }
         await panel.locator('.pdw-hours > summary').click();
         assert.match(await panel.innerText(),/WAN probes 2\/2|Sonde WAN 2\/2/);
         const findings=panel.locator('.pdw-findings');

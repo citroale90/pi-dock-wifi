@@ -1,8 +1,10 @@
 [← README](../../README.md) · [Installazione](GUIDA.md) · [Watchdog](WATCHDOG.md) · [English](../en/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.8.1
+# Dashboard · Pi-Dock-Wifi 1.8.2
 
 Le schermate usano due radio e sette dispositivi simulati. Il dominio, gli indirizzi della rete di esempio, gli alias e le misure sono fittizi. Apri le immagini per leggere i dettagli.
+
+Nella demo, apri **Risorse → Diagnostica di rete → SSH verso Pi Modem**. Confronta le due LAN con NAT e NetBird. Solo una connessione locale riconosciuta lascia terminare una misura già in corso. [Configurazione facoltativa](RETE.md#ssh-verso-pi-modem).
 
 ## Lingua
 

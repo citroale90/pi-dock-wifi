@@ -277,7 +277,7 @@ I dieci moduli Python dell’applicazione sono in `config/wifi/`. Il supervisore
 
 ## Aggiornamenti e arresto
 
-Per passare dalla 1.0, 1.1, 1.3, 1.4.x, 1.5.0, 1.6.0, 1.7.0 o 1.8.0 alla **1.8.1** su un router configurato segui la [procedura selettiva](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata). Conserva una copia privata della configurazione e dell’immagine precedente. L’aggiornamento del solo `pi-dock-wifi` interrompe brevemente il Wi-Fi. Le istruzioni sotto riguardano la manutenzione dell’intero stack.
+Per passare dalla 1.0, 1.1, 1.3, 1.4.x, 1.5.0, 1.6.0, 1.7.0, 1.8.0 o 1.8.1 alla **1.8.2** su un router configurato segui la [procedura selettiva](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata). Conserva una copia privata della configurazione e dell’immagine precedente. L’aggiornamento del solo `pi-dock-wifi` interrompe brevemente il Wi-Fi. Le istruzioni sotto riguardano la manutenzione dell’intero stack.
 
 ```sh
 # Immagine ufficiale Pi-hole: il tag resta quello dichiarato nel Compose.

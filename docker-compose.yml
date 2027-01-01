@@ -10,7 +10,7 @@ services:
   # Traduzione / Translation: PI-DOCK-WIFI: NETWORK AND ACCESS POINT
   # ────────────────────────────────────────────────────────────────────
   pi-dock-wifi:
-    image: pi-dock-wifi:1.8.1
+    image: pi-dock-wifi:1.8.2
     pull_policy: never  # Immagine locale: si aggiorna tramite build. | EN: Local image; update it with a build.
     build: .
     container_name: pi-dock-wifi
@@ -30,6 +30,13 @@ services:
     - PIHOLE_PASSWORD=${PIHOLE_PASSWORD:?Set in .env}
     - TRUSTED_PROXY_IP=${TRUSTED_PROXY_IP:-}
     - EXTRA_ROUTES=${EXTRA_ROUTES:-}
+
+    # Origine SSH verso Pi Modem / SSH source address for Pi Modem
+    - SQM_SSH_LAN_IP=${SQM_SSH_LAN_IP:-}
+    - SQM_SSH_LAN_CIDRS=${SQM_SSH_LAN_CIDRS:-}
+    - SQM_SSH_PORT=${SQM_SSH_PORT:-22}
+    - SQM_SSH_MASQ_MARK=${SQM_SSH_MASQ_MARK:-}
+
     - ISOLATED_DEVICE_1_IP=${ISOLATED_DEVICE_1_IP:-}
     - ISOLATED_DEVICE_2_IP=${ISOLATED_DEVICE_2_IP:-}
 

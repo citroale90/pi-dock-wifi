@@ -170,6 +170,29 @@
       'Le radio principali sono wlan0 e wlan1. La riserva integrata wlan3 usa lo stesso SSID a 2,4 GHz e si spegne quando si scollega l’ultimo client.');
     label.append(select);form.append(label,note);
     document.querySelector('#pdw-router .pdw-findings').before(form);
+
+    // Simulate what the modem sees. No address or connection is read.
+    const ssh=document.createElement('label'),path=document.createElement('select');
+    const result=document.createElement('small');
+    ssh.textContent=t('Demo · SSH to Pi Modem','Demo · SSH verso Pi Modem');
+    path.id='demoSSH';
+    for(const [key,title] of [['nat',t('Standard NAT','NAT ordinario')],
+      ['lan1',t('Direct LAN 1','LAN 1 diretta')],['lan2',t('Direct LAN 2','LAN 2 diretta')],
+      ['vpn','NetBird'],['mixed',t('LAN and VPN','LAN e VPN')]])path.add(new Option(title,key));
+    result.setAttribute('role','status');
+    path.onchange=()=>{
+      const local=path.value.startsWith('lan');
+      const source=local?(path.value==='lan1'?'10.21.0.5':'10.22.0.5'):
+        path.value==='mixed'?'10.21.0.5 + 10.80.0.2':'10.80.0.2';
+      result.textContent=t('Source seen by Pi Modem','Origine vista da Pi Modem')+' · '+source+' · '+
+        (local?t('A running test continues.','Una misura in corso prosegue.'):
+          t('A remote or unidentified session stops the test.','Una sessione remota o non identificata ferma la misura.'))+
+        t(' New tests and band changes wait.',' Nuove prove e cambi di banda attendono.');
+    };
+    path.onchange();
+    ssh.append(path);
+    label.after(ssh);
+    form.append(result);
   });
   const local={demo:true,ready:true,revision:'demo',copies:[],config:{profile:'behind-modem',interval:'60',
     probes:'192.0.2.10,192.0.2.11',lookup:'example.org',modem:'80/api/router-link',backup:'',block:'',services:'',forwards:'',https:'0',admin:'',tls_only:'no',failover:'no'}};

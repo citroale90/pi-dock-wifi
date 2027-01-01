@@ -65,6 +65,32 @@ La porta HTTP 80 nelle regole è conservata dall’originale: non equivale alla 
 
 La regola ebtables originale interessa FORWARD del bridge host, non una nuova catena isolata; la conservazione non va interpretata come un cambio di politica. Valutarla se l’host ha altri bridge. Le restrizioni per IP dipendono dall’identità di rete configurata: associare prenotazioni corrette e non considerarle sostitutive di VLAN, autenticazione o ACL complete.
 
+## SSH verso Pi Modem
+
+Quando Pi-Dock-Wifi traduce gli indirizzi in uscita, il modem può vedere la stessa origine per un inventario locale e per una sessione VPN. Questa opzione conserva l’IPv4 del client solo verso la porta SSH del modem. Le regole di accesso restano invariate.
+
+1. Verifica le rotte di ritorno **prima** di cambiare il NAT. Nell’esempio il modem è `10.80.0.1` e l’uplink del router è `10.80.0.2`. Sul modem, `ip route get 10.21.0.5` e `ip route get 10.22.0.5` devono indicare il router come prossimo salto. Verifica che il firewall e SSH accettino gli IP originali. Tieni disponibile una console di recupero.
+2. Usa gli stessi tre valori nei due file `.env` privati. Sostituisci gli indirizzi fittizi. Elenca solo reti RFC 1918 in formato CIDR, senza spazi. Escludi la rete di transito, le reti VPN e qualsiasi intervallo condiviso con accessi remoti. Lascia i campi LAN vuoti se non puoi distinguere le origini.
+
+```dotenv
+SQM_SSH_LAN_IP=10.80.0.1
+SQM_SSH_LAN_CIDRS=10.21.0.0/24,10.22.0.0/24
+SQM_SSH_PORT=22
+```
+
+3. Lascia `SQM_SSH_MASQ_MARK` vuoto. Soltanto se hai verificato un conflitto fra un marchio di pacchetto e il bit `0x2000` di Netavark, imposta sul router il marchio completo in esadecimale. Su `br0` viene azzerato solo quel bit quando il marchio coincide. La regola NAT usa `RETURN` prima del MASQUERADE sull’uplink. Una lista non valida mantiene il NAT ordinario.
+4. Applica la [configurazione di Pi Modem](https://github.com/citroale90/pi-modem/blob/main/modem-services/ops/README.md#ssh-locale-durante-le-misure), poi segui la [procedura di aggiornamento](WATCHDOG.md#aggiornamento-di-una-copia-personalizzata). Apri una nuova connessione diretta. Verifica l’origine con `echo "$SSH_CONNECTION"` sul modem e i contatori con `docker compose exec pi-dock-wifi iptables -t nat -nvL POSTROUTING`. Ripeti via VPN. Il modem deve trattarla come remota. Non pubblicare l’output.
+
+Per disattivare l’opzione, svuota i campi LAN su entrambi i dispositivi. Aggiorna prima il modem e poi ricrea il container del router. Lo script elimina le vecchie eccezioni `pdw-modem-ssh` anche se cambiano porta o reti.
+
+**Prova isolata facoltativa** dalla radice del progetto, con l’immagine locale già compilata. La prova lavora soltanto nella rete isolata del container.
+
+```bash
+docker run --rm --network none --cap-drop ALL --cap-add NET_ADMIN \
+  -v "$PWD/config/iptables/iptables-rules.sh:/rules.sh:ro" \
+  -v "$PWD/tests/modem-ssh.sh:/test.sh:ro" --entrypoint bash pi-dock-wifi:1.8.2 /test.sh /rules.sh
+```
+
 ## Personalizzare la rete di esempio
 
 Una rete diversa da `192.168.4.0/24` richiede aggiornamenti coerenti:

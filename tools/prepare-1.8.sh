@@ -140,7 +140,7 @@ awk -v ap="$standby" -v template="$emergency" '
         next
     }
     /^    cpu_shares:/ && (svc=="pi-dock-wifi:" || svc=="pihole:") {exit 1}
-    /^    image: pi-dock-wifi:1\.7\.0$/ {sub(/1\.7\.0$/, "1.8.1")}
+    /^    image: pi-dock-wifi:1\.7\.0$/ {sub(/1\.7\.0$/, "1.8.2")}
     /^    - AP_INTERFACE[12]=[a-zA-Z0-9_.-]+$/ && svc=="pi-dock-wifi:" {
         if ($2 ~ /^AP_INTERFACE1=/) {
             if (ap=="wlan-safe") sub(/=.*/, "=wlan-p24")

@@ -97,7 +97,7 @@ esac
             compose = (
                 (ROOT / "docker-compose.yml")
                 .read_text()
-                .replace("pi-dock-wifi:1.8.1", image)
+                .replace("pi-dock-wifi:1.8.2", image)
             )
             (self.root / "docker-compose.yml").write_text(compose)
             files = prepare_wifi.overlay(self.root)
@@ -108,7 +108,7 @@ esac
             if image.startswith("local/"):
                 self.assertNotIn("docker-compose.yml", files)
             else:
-                self.assertIn("image: pi-dock-wifi:1.8.1", files["docker-compose.yml"])
+                self.assertIn("image: pi-dock-wifi:1.8.2", files["docker-compose.yml"])
             self.assertNotIn("config/dhcp/dnsmasq.conf", files)
 
     def test_reject_second_application(self):

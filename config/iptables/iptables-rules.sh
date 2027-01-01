@@ -271,6 +271,100 @@ iptables -A INPUT -i br0 -p udp --dport 15353 -j ACCEPT
 # =======================================================================
 
 # -----------------------------------------------------------------------
+# 3.0 SSH dalle LAN a Pi Modem (facoltativo)
+#     LAN SSH to Pi Modem (optional)
+# -----------------------------------------------------------------------
+#
+# Mantieni visibile il client solo sulla porta SSH del modem. Il modem
+# deve avere una rotta di ritorno per ogni LAN. Le ACL restano in FILTER.
+# Preserve the client address only for SSH to the modem. Each LAN needs
+# a return route on the modem. FILTER still controls access.
+
+pdw_modem_ssh() (
+    local modem=${SQM_SSH_LAN_IP:-} lans=${SQM_SSH_LAN_CIDRS:-}
+    local port=${SQM_SSH_PORT:-22} mark=${SQM_SSH_MASQ_MARK:-}
+    local net prefix mask address minimum destination rules line
+    local -a networks match rule
+
+    # Riapplicazione e disattivazione. Rimuovi solo i nostri RETURN.
+    # Remove our tagged exceptions even after a subnet or port change.
+    # La catena MANGLE dedicata è già stata ripulita nella sezione 1.
+    # Section 1 already cleared the dedicated MANGLE chain.
+
+    rules=$(iptables -w 5 -t nat -S POSTROUTING)
+    while IFS= read -r line; do
+        [[ $line =~ ^-A\ POSTROUTING\ .*\ --comment\ \"?pdw-modem-ssh\"?\ -j\ RETURN$ ]] || continue
+        read -r -a rule <<< "${line//\"/}"
+        iptables -w 5 -t nat -D "${rule[@]:1}"
+    done <<< "$rules"
+
+    [[ -n $modem || -n $lans ]] || return 0
+
+    # Verifica tutto prima di escludere una rete dal NAT. Una lista
+    # incompleta mantiene il MASQUERADE per tutti i client.
+    # Validate the entire list first. On error, keep normal NAT for all.
+
+    private_ipv4() {
+        local octet
+        local -a parts
+        [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
+        IFS=. read -r -a parts <<< "$1"
+        address=0
+        for octet in "${parts[@]}"; do
+            [[ $octet =~ ^(0|[1-9][0-9]{0,2})$ ]] && ((octet <= 255)) || return 1
+            address=$(( (address << 8) | octet ))
+        done
+        if ((parts[0] == 10)); then minimum=8
+        elif ((parts[0] == 172 && parts[1] >= 16 && parts[1] <= 31)); then minimum=12
+        elif ((parts[0] == 192 && parts[1] == 168)); then minimum=16
+        else return 1
+        fi
+    }
+
+    valid_settings() {
+        private_ipv4 "$modem" || return 1
+        destination=$address
+        [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && ((port <= 65535)) || return 1
+        if [[ -n $mark ]]; then
+            [[ $mark =~ ^0x[0-9a-fA-F]{1,8}$ ]] && ((mark & 0x2000)) || return 1
+        fi
+        [[ $lans =~ ^[0-9./]+(,[0-9./]+)*$ ]] || return 1
+        IFS=, read -r -a networks <<< "$lans"
+        for net in "${networks[@]}"; do
+            private_ipv4 "${net%/*}" || return 1
+            prefix=${net##*/}
+            [[ $prefix =~ ^[1-9][0-9]?$ ]] && ((prefix >= minimum && prefix <= 32)) || return 1
+            mask=$(( (0xffffffff << (32 - prefix)) & 0xffffffff ))
+            (( (address & mask) == address && (destination & mask) != address )) || return 1
+        done
+    }
+
+    if ! valid_settings; then
+        echo "[WARN] SQM_SSH · parametri non validi, NAT invariato / invalid settings, using normal NAT" >&2
+        return 0
+    fi
+
+    for net in "${networks[@]}"; do
+        match=(-o "$INTERNET" -s "$net" -d "$modem/32" -p tcp --dport "$port")
+
+        # Solo su br0 e sul marchio esatto, azzera il solo bit MASQUERADE.
+        # Clear only the Netavark bit on an exact mark match from br0.
+        if [[ -n $mark ]]; then
+            iptables -w 5 -t mangle -A pi-dock-wifi-mangle -i br0 "${match[@]}" \
+                -m mark --mark "$mark" -m comment --comment pdw-modem-ssh -j MARK --and-mark 0xffffdfff
+        fi
+
+        # RETURN prima del MASQUERADE generale, senza aprire porte.
+        # Return before the general masquerade rule. No port is opened.
+        iptables -w 5 -t nat -I POSTROUTING 1 "${match[@]}" \
+            -m comment --comment pdw-modem-ssh -j RETURN
+    done
+)
+
+pdw_modem_ssh
+
+
+# -----------------------------------------------------------------------
 # 3.1 MASQUERADE generale verso UPSTREAM ROUTER / Internet
 # Traduzione / Translation: 3.1 General masquerade towards upstream router / Internet
 # -----------------------------------------------------------------------

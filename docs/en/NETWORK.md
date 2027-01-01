@@ -61,6 +61,32 @@ Original HTTP/80 rules are retained; they are distinct from dashboard 8888 and P
 
 The original ebtables rule affects host bridge FORWARD rather than a newly isolated chain; evaluate it when other bridges exist. IP-based restrictions depend on correct addressing and reservations; they do not replace VLANs, authentication or full network ACLs.
 
+## SSH to Pi Modem
+
+When Pi-Dock-Wifi translates outgoing addresses, a LAN inventory job and a VPN connection may appear to come from the same host. This option preserves the client IPv4 only for SSH to the modem. Access rules stay unchanged.
+
+1. Check return routes **before** changing NAT. In this example the modem is `10.80.0.1` and the router uplink is `10.80.0.2`. On the modem, `ip route get 10.21.0.5` and `ip route get 10.22.0.5` should both point to the router. Verify that the firewall and SSH accept the original client addresses. Keep a recovery console available.
+2. Use the same three values in both private `.env` files. Replace the fictional addresses. List only RFC 1918 networks in CIDR notation without spaces. Exclude the transit network, VPN ranges and any subnet shared with remote clients. Leave the LAN fields empty if the sources cannot be distinguished.
+
+```dotenv
+SQM_SSH_LAN_IP=10.80.0.1
+SQM_SSH_LAN_CIDRS=10.21.0.0/24,10.22.0.0/24
+SQM_SSH_PORT=22
+```
+
+3. Leave `SQM_SSH_MASQ_MARK` empty. Only if you have verified a collision between a packet mark and Netavark’s `0x2000` bit, set the exact hexadecimal mark on the router. On `br0`, only that bit is cleared on an exact match. The NAT rule returns before uplink masquerading. An invalid list retains ordinary NAT.
+4. Apply the [Pi Modem settings](https://github.com/citroale90/pi-modem/blob/main/modem-services/ops/README.en.md#local-ssh-during-measurements) and follow the [upgrade procedure](WATCHDOG.md#update-verification-and-rollback). Open a fresh direct connection. Check the source using `echo "$SSH_CONNECTION"` on the modem and the counters using `docker compose exec pi-dock-wifi iptables -t nat -nvL POSTROUTING`. Repeat over VPN. The modem should treat that session as remote. Keep the output private.
+
+To disable, clear the LAN fields on both systems. Update the modem first and then recreate the router container. The script removes old `pdw-modem-ssh` exceptions even when the port or networks change.
+
+**Optional isolated test** from the project root after building the local image. It uses only the container’s isolated network.
+
+```bash
+docker run --rm --network none --cap-drop ALL --cap-add NET_ADMIN \
+  -v "$PWD/config/iptables/iptables-rules.sh:/rules.sh:ro" \
+  -v "$PWD/tests/modem-ssh.sh:/test.sh:ro" --entrypoint bash pi-dock-wifi:1.8.2 /test.sh /rules.sh
+```
+
 ## Customize the example network
 
 Changing `192.168.4.0/24` requires consistent updates:

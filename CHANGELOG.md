@@ -1,5 +1,10 @@
 # Pi-Dock-Wifi
 
+## 1.8.2 · 2027-01-01
+
+- IT · [SSH verso Pi Modem](docs/it/RETE.md#ssh-verso-pi-modem) può conservare l’origine delle LAN configurate. L’opzione è disattivata per impostazione predefinita. Il ripristino delle regole elimina le eccezioni superate. La demo confronta due LAN, NAT e VPN.
+- EN · [SSH to Pi Modem](docs/en/NETWORK.md#ssh-to-pi-modem) can preserve the original source for configured LANs. The option is disabled by default. Reapplying rules clears stale exceptions. The demo compares two LANs, NAT and VPN.
+
 ## 1.8.1 · 2027-01-01
 
 - IT · Il pannello distingue l’attesa CPU dell’host da quella del container. `start_system.sh` riallinea i pesi di rete e Pi-hole al Compose quando cambiano, senza imporre limiti ai core. Sono disponibili i [sorgenti del kernel RT per Pi 5](hardware/kernel/README.md#italiano).
