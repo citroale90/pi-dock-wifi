@@ -4,7 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-source provision/wifi-names.sh
+# Load only the boot helper. Do not read the user's .env or apply any settings.
+sed -n "/^    cat <<'PDW_WIFI_NAMES'$/,/^PDW_WIFI_NAMES$/p" start_system.sh |
+    sed '1d;$d' > "$tmp/wifi-names.sh"
+source "$tmp/wifi-names.sh"
 links=$tmp/links
 mkdir -p "$links" "$tmp/devices"
 slot24=example-pci-0000:01:00.0

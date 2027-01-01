@@ -27,6 +27,8 @@ Pi-Dock-Wifi · bash start_system.sh [opzione / option]
   --setup-podman [USER]
     Configura Podman rootful. L'accesso al socket equivale a privilegi root.
     Set up rootful Podman. Socket access grants root-equivalent privileges.
+    Installa solo pacchetti mancanti dai repository di sistema.
+    Only missing packages are installed from the system repositories.
   -h, --help
     Mostra questa guida senza modifiche. / Show help without making changes.
 
@@ -213,11 +215,191 @@ numbered_engine() {
     echo "$selected"
 }
 
+# Il file di boot deve essere identico a quello verificato da --check-wifi.
+# Keep the boot helper byte-for-byte compatible with existing installations.
+wifi_names_script() {
+    cat <<'PDW_WIFI_NAMES'
+#!/bin/bash
+# Pi-Dock-Wifi • Nomi delle radio al boot / Radio names at boot
+#
+# Eseguire sull'host, prima dell'avvio dei container. Le regole .link
+# usano nomi intermedi, esterni alla numerazione automatica del kernel.
+# Run on the host. Temporary .link names keep kernel enumeration separate
+# from the names used by Compose, hostapd, health checks and the dashboard.
+
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+
+# ── Installazione facoltativa / Optional installation ───────────────────
+# Nessun riavvio, nessun accesso al socket del motore dal container.
+# No restart and no container access to the engine socket.
+install_hook() (
+    local service=$1 script=/usr/local/lib/pi-dock-wifi-names
+    local dir=/etc/systemd/system/$service.service.d work target
+    local conf=$dir/25-pdw-radio.conf
+    command -v udevadm >/dev/null
+    command -v ip >/dev/null
+    [[ $(systemctl show -p LoadState --value "$service.service") == loaded &&
+       $(systemctl is-enabled "$service.service") == enabled ]] || {
+        echo "Abilitare / Enable $service.service" >&2
+        return 1
+    }
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work"' EXIT
+    cat > "$work/unit" <<'UNIT'
+[Unit]
+Before=irq-affinity.service
+
+[Service]
+# Pi-Dock-Wifi • Nessun daemon aggiuntivo / No additional daemon
+ExecStartPre=-/usr/bin/timeout 25s /bin/bash /usr/local/lib/pi-dock-wifi-names --boot
+UNIT
+    for target in "$conf" "$script"; do
+        [[ ! -L $target ]] || return 1
+        if [[ -e $target ]] && ! grep -Fq 'Pi-Dock-Wifi •' "$target"; then
+            echo "File personalizzato / Custom file: $target" >&2
+            return 1
+        fi
+    done
+    if [[ -e $conf ]] && ! cmp -s "$work/unit" "$conf"; then
+        echo "Verificare il file modificato / Review modified file: $conf" >&2
+        return 1
+    fi
+    if [[ ! -x $script || ! -e $conf ]] || ! cmp -s "$0" "$script"; then
+        # /run si svuota al riavvio. Non rinominare nulla nella sessione attuale.
+        # The volatile marker prevents renames during this boot.
+        touch /run/pi-dock-wifi-names.pending
+        mkdir -p "$dir" "${script%/*}"
+        install -m 0755 "$0" "$script"
+        install -m 0644 "$work/unit" "$conf"
+    fi
+)
+
+# ── Identità fisica / Physical identity ─────────────────────────────────
+# PCI per le due MediaTek, un solo dispositivo brcmfmac per la riserva.
+# Match the MediaTek slots, never PHY numbers or discovery order.
+identify() {
+    local dev=$net/$1 driver path
+    [[ -d $dev/phy80211 ]] || return 1
+    driver=$(readlink "$dev/device/driver") || return 1
+    case "$driver" in
+        */brcmfmac) echo 2 ;;
+        */mt7915e)
+            path=$(udevadm info -q property -p "$dev" | sed -n 's/^ID_PATH=//p') || return 1
+            case "$path" in
+                "${slot[0]}") echo 0 ;;
+                "${slot[1]}") echo 1 ;;
+                *) return 1 ;;
+            esac ;;
+        *) return 1 ;;
+    esac
+}
+
+idle() {
+    local role=$1 from=${nic[$1]} flags
+    [[ ! -e $net/$from/master ]] || return 1
+    [[ $(identify "$from") == "$role" ]] || return 1
+    read -r flags <"$net/$from/flags" || return 1
+    (( (flags & 1) == 0 ))
+}
+
+rename_idle() {
+    local role=$1 to=$2 from=${nic[$1]}
+    [[ ! -e $net/$to ]] && idle "$role" || return 1
+    ip link set dev "$from" name "$to" || return 1
+    nic[$role]=$to
+}
+
+# ── Due passaggi, solo a radio ferme / Two passes, idle radios only ─────
+assign_names() {
+    local r file name dev attempt from dest failed=0
+    local -a roles=(p24 p5 safe) target=(wlan0 wlan1 wlan3)
+    local -a nic slot
+    for r in "${!roles[@]}"; do
+        file=$links/10-pdw-${roles[r]}.link
+        [[ -f $file && ! -L $file ]] || return 1
+        grep -Fxq "Name=wlan-${roles[r]}" "$file" || return 1
+        if [[ ${roles[r]} == safe ]]; then
+            grep -Fxq Driver=brcmfmac "$file" || return 1
+        else
+            grep -Fxq Driver=mt7915e "$file" || return 1
+            slot[$r]=$(sed -n 's/^Path=//p' "$file")
+            [[ ${slot[$r]} =~ ^[[:alnum:]_.:-]*pci-[[:xdigit:]]{4}:[[:xdigit:]]{2}:[[:xdigit:]]{2}\.[0-7]$ ]] || return 1
+        fi
+    done
+    [[ ${slot[0]} != "${slot[1]}" ]] || return 1
+    udevadm settle --timeout=6 || :
+    for attempt in {1..9}; do
+        nic=('' '' '')
+        for dev in "$net"/wlan*; do
+            name=${dev##*/}
+            r=$(identify "$name") || continue
+            [[ -z ${nic[r]} ]] || { echo "Ambiguous radio / Radio ambigua: ${roles[r]}" >&2; return 1; }
+            nic[$r]=$name
+        done
+        [[ (-n ${nic[0]} && -n ${nic[1]} && -n ${nic[2]}) || $attempt == 9 ]] && break
+        sleep 0.5
+    done
+
+    # Non spostare interfacce sconosciute o già usate da un bridge.
+    # Refuse foreign occupants, never bring an interface down.
+    for r in "${!roles[@]}"; do
+        dest=${target[$r]}
+        if [[ -e $net/$dest && $dest != "${nic[0]}" && $dest != "${nic[1]}" && $dest != "${nic[2]}" ]]; then
+            echo "Unexpected interface / Interfaccia imprevista: $dest" >&2
+            return 1
+        fi
+        from=${nic[$r]}
+        [[ -n $from && $from != "$dest" ]] || continue
+        idle "$r" || return 1
+        [[ $from == "wlan-${roles[r]}" || ! -e $net/wlan-${roles[r]} ]] || return 1
+    done
+    for r in "${!roles[@]}"; do
+        from=${nic[$r]:-}
+        [[ -n $from && $from != "${target[$r]}" && $from != "wlan-${roles[r]}" ]] || continue
+        rename_idle "$r" "wlan-${roles[r]}" || failed=1
+    done
+    for r in "${!roles[@]}"; do
+        dest=${target[$r]}
+        [[ -n ${nic[$r]:-} && ${nic[$r]} != "$dest" ]] || continue
+        rename_idle "$r" "$dest" || failed=1
+    done
+    printf 'Pi-Dock-Wifi · 2.4 GHz %s · 5 GHz %s · standby %s\n' \
+        "${nic[0]:--}" "${nic[1]:--}" "${nic[2]:--}"
+    return "$failed"
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    [[ $EUID == 0 ]] || { echo "Root required / Servono privilegi amministrativi" >&2; exit 1; }
+    net=/sys/class/net
+    links=/etc/systemd/network
+    case "$*" in
+        '--install podman') install_hook podman-restart ;;
+        '--install docker') install_hook docker ;;
+        --boot)
+            [[ ! -e /run/pi-dock-wifi-names.pending ]] || exit 0
+            assign_names ;;
+        *) echo "Usage: $0 --install podman|docker" >&2; exit 2 ;;
+    esac
+fi
+PDW_WIFI_NAMES
+}
+
+install_wifi_names() (
+    set -euo pipefail
+    local work
+    work=$(mktemp -d) || exit 1
+    trap 'rm -rf -- "$work"' EXIT
+    wifi_names_script > "$work/wifi-names.sh" || exit 1
+    sudo /bin/bash "$work/wifi-names.sh" --install "$1"
+)
+
 numbered_hook_ready() {
     local helper=/usr/local/lib/pi-dock-wifi-names file
     file=$(radio_unit "$1")
     [[ -f $helper && -x $helper && ! -L $helper && -f $file && ! -L $file ]] || return 1
-    cmp -s "$PROJECT_DIR/provision/wifi-names.sh" "$helper" || return 1
+    wifi_names_script | cmp -s - "$helper" || return 1
     [[ $(sed -n '/^ExecStartPre=/p' "$file") == "ExecStartPre=-/usr/bin/timeout 25s /bin/bash $helper --boot" ]]
 }
 
@@ -258,10 +440,10 @@ if [[ "${BASH_SOURCE[0]}" == "$0" && ( $# == 0 || "${1:-}" == --check-wifi || "$
                 # Validate cmdline.txt before staging changes for the next boot.
                 if [[ ${1:-} != --check-wifi ]] && ! numbered_hook_ready "$engine"; then
                     psi_cmdline >/dev/null || exit 1
-                    sudo /bin/bash "$PROJECT_DIR/provision/wifi-names.sh" --install "$engine" || exit 1
+                    install_wifi_names "$engine" || exit 1
                 fi
                 numbered_hook_ready "$engine" || {
-                    echo 'Verificare la numerazione / Check provision/wifi-names.sh' >&2
+                    echo 'Verificare la numerazione delle radio / Check radio names' >&2
                     exit 1
                 }
                 [[ ${1:-} != --check-wifi ]] || echo 'Wi-Fi AP=wlan0,wlan1 · Broadcom=wlan3'
@@ -299,9 +481,134 @@ if [[ "${BASH_SOURCE[0]}" == "$0" && ( $# == 0 || "${1:-}" == --check-wifi || "$
 fi
 # ── Fine profilo Wi-Fi / End Wi-Fi profile ─────────────────────────────────
 
+# ── Podman facoltativo / Optional Podman setup ────────────────────────────
+# Lo stesso script gestisce l'installazione e le riesecuzioni.
+# Keep the installed version and use the distribution for missing packages.
+setup_podman() (
+    set -euo pipefail
+    socket_user="${1:-${SUDO_USER:-}}"
+    if [[ -n "$socket_user" ]]; then
+        id -- "$socket_user" >/dev/null
+    fi
+    if systemctl is-active --quiet docker.service || systemctl is-active --quiet docker.socket; then
+        echo 'Stop Docker before configuring rootful Podman. / Arrestare Docker prima di configurare Podman rootful.' >&2
+        exit 1
+    fi
+
+    . /etc/os-release
+    packages=()
+    command -v podman >/dev/null || packages+=(podman)
+    command -v podman-compose >/dev/null || packages+=(podman-compose)
+    if ! command -v setfacl >/dev/null || ! command -v getfacl >/dev/null; then packages+=(acl); fi
+    if (( ${#packages[@]} )); then
+        case " ${ID:-} ${ID_LIKE:-} " in
+            *' debian '*|*' raspbian '*)
+                apt-get update -o APT::Update::Error-Mode=any
+                apt-get --no-remove install -y "${packages[@]}"
+                ;;
+            *' arch '*)
+                pacman -S --needed --noconfirm "${packages[@]}"
+                ;;
+            *)
+                echo 'Install Podman, podman-compose and acl for this distribution. / Installare Podman, podman-compose e acl per questa distribuzione.' >&2
+                exit 1
+                ;;
+        esac
+    fi
+
+    restart_unit="$(systemctl show podman-restart.service -p FragmentPath --value)"
+    case "$(sed -n 's/^ExecStart=//p' "$restart_unit")" in
+        '/usr/bin/podman $LOGGING start --all --filter should-start-on-boot=true')
+            start_filter='--filter should-start-on-boot=true'
+            ;;
+        '/usr/bin/podman $LOGGING start --all --filter restart-policy=always')
+            start_filter='--filter restart-policy=always'
+            ;;
+        *)
+            echo 'Unsupported Podman restart unit. / Avvio automatico Podman non riconosciuto.' >&2
+            exit 1
+            ;;
+    esac
+
+    work="$(mktemp -d)"
+    trap 'rm -rf -- "$work"' EXIT
+    mkdir "$work/podman-restart.service.d"
+    cp -- "$restart_unit" "$work/podman-restart.service"
+    order="$work/podman-restart.service.d/30-wifi-first.conf"
+
+    # Start the access point before its dependent services. / Avvia l’access point prima dei servizi dipendenti.
+    cat > "$order" <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=/bin/sh -ec "\
+    if /usr/bin/podman container exists pi-dock-wifi; then \
+        /usr/bin/podman start pi-dock-wifi; \
+        /usr/bin/timeout 45s /bin/sh -ec 'until \
+            /usr/sbin/ip -4 -o addr show dev br0 to 192.168.4.1/32 2>/dev/null | /usr/bin/grep -Fq 192.168.4.1/; do \
+            /usr/bin/sleep 1; \
+        done'; \
+    fi; \
+UNIT
+    printf '    exec /usr/bin/podman $$LOGGING start --all %s"\n' "$start_filter" >> "$order"
+    SYSTEMD_UNIT_PATH="$work:" systemd-analyze verify "$work/podman-restart.service"
+
+    getent group podman >/dev/null || groupadd --system podman
+    if [[ -n "$socket_user" && " $(id -nG -- "$socket_user") " != *' podman '* ]]; then
+        usermod -aG podman -- "$socket_user"
+    fi
+
+    cat > "$work/90-podman-group.conf" <<'UNIT'
+[Socket]
+SocketGroup=podman
+SocketMode=0660
+ExecStartPost=/usr/bin/setfacl -m g:podman:--x /run/podman
+UNIT
+
+    reload=false
+    install_dropin() {
+        local source="$1" directory="$2" target
+        target="$directory/${source##*/}"
+        [[ ! -L "$target" ]] || { echo "Symlink: $target" >&2; return 1; }
+        if ! cmp -s "$source" "$target" || [[ $(stat -c '%u:%g:%a' "$target") != 0:0:644 ]]; then
+            install -d -m 0755 "$directory"
+            install -o root -g root -m 0644 "$source" "$target"
+            reload=true
+        fi
+    }
+    install_dropin "$order" /etc/systemd/system/podman-restart.service.d
+    install_dropin "$work/90-podman-group.conf" /etc/systemd/system/podman.socket.d
+    if $reload || [[ $(systemctl show -p NeedDaemonReload --value podman.socket podman-restart.service) == *yes* ]]; then
+        systemctl daemon-reload
+    fi
+
+    # Preserve the socket inode when already mounted. / Mantiene l’inode del socket già montato.
+    if systemctl is-active --quiet podman.socket; then
+        if ! getfacl -cp /run/podman | grep -Fxq 'group:podman:--x'; then
+            setfacl -m g:podman:--x /run/podman
+        fi
+        socket=/run/podman/podman.sock
+        [[ $(stat -c %G "$socket") == podman ]] || chgrp podman "$socket"
+        [[ $(stat -c %a "$socket") == 660 ]] || chmod 0660 "$socket"
+    else
+        systemctl start podman.socket
+    fi
+    for unit in podman.socket podman-restart.service; do
+        if ! systemctl is-enabled --quiet "$unit"; then
+            systemctl enable "$unit"
+        fi
+    done
+    if [[ -n "$socket_user" ]]; then
+        runuser -u "$socket_user" -- podman --remote --url unix:///run/podman/podman.sock ps -q >/dev/null
+    fi
+)
+
 if [[ "${BASH_SOURCE[0]}" == "$0" && "${1:-}" == --setup-podman ]]; then
+    if (( EUID != 0 )); then
+        exec sudo /bin/bash "$PROJECT_DIR/start_system.sh" "$@"
+    fi
     shift
-    exec sudo /bin/bash "$PROJECT_DIR/provision/setup-podman.sh" "$@"
+    setup_podman "$@"
+    exit $?
 fi
 NEED_REBOOT=0
 . "$PROJECT_DIR/config/i18n.sh"

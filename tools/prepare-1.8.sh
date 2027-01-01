@@ -45,8 +45,6 @@ grep -q 'COPY config/wifi/' Dockerfile || fail 'Check Dockerfile'
 grep -q 'wifi/supervise.sh' config/entrypoint.sh || fail 'Check supervisor'
 grep -q 'WIFI_STANDBY' docker-compose.yml && fail 'Check existing standby options'
 if [[ $standby == wlan3 ]]; then
-    [[ ! -L provision && ! -e provision/wifi-names.sh && ! -L provision/wifi-names.sh ]] ||
-        fail 'Review existing provisioning scripts'
     [[ $(sed -nE 's/^[[:space:]]*-[[:space:]]+(AP_INTERFACE[12]=.*)$/\1/p' docker-compose.yml | sort) == \
         $'AP_INTERFACE1=wlan0\nAP_INTERFACE2=wlan1' ]] || fail 'Numbered profile requires wlan0 and wlan1'
 fi
@@ -76,10 +74,6 @@ mkdir "$dest"
 out=$dest/overlay
 mkdir -p "$out/config/start-scripts" "$out/config/wifi" "$out/config/hostapd"
 extras=(config/wifi/stats.sh config/wifi/standby.sh "$emergency")
-if [[ $standby == wlan3 ]]; then
-    mkdir -p "$out/provision"
-    extras+=(provision/wifi-names.sh)
-fi
 # Aggiorna lo script host solo se è quello originale della 1.7.
 # Leave customized host provisioning to the administrator.
 if [[ ! -L Dockerfile && "$("${sha[@]}" Dockerfile)" == '2f0c4593063327ecc98ee21aca8f51fbf59c8742fc77db98d7b1d3def563f929  Dockerfile' ]]; then
@@ -101,7 +95,7 @@ if [[ -f start_system.sh && ! -L start_system.sh ]]; then
         bash -n "$release/start_system.sh"
         files+=(start_system.sh)
     else
-        echo 'Custom start_system.sh preserved. Review Wi-Fi boot rules before switching radio names.' >&2
+        echo 'Custom start_system.sh preserved. Merge the embedded Wi-Fi boot helper before switching radio names.' >&2
     fi
 fi
 for f in "${files[@]}" "${extras[@]}"; do

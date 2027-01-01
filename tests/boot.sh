@@ -17,16 +17,13 @@ sed -e '/^# .*Fine profilo Wi-Fi /q' \
     -e "s|/usr/local/lib/pi-dock-wifi-names|$tmp/lib/names|g" \
     -e "s|/etc/udev/rules.d/70-persistent-net-names.rules|$tmp/legacy|g" \
     -e "s|/boot/firmware/config.txt|$tmp/config.txt|g" \
+    -e "s|/run/pi-dock-wifi-names.pending|$tmp/pending|g" \
+    -e '/^export PATH=/d' -e '/^    \[\[ \$EUID == 0 /d' \
     -e "s|/boot/firmware/cmdline.txt|$tmp/cmdline.txt|g" \
     "$source_file" > "$tmp/start_system.sh"
 # Limit the fake sudo to the sandbox. Never run real privileged commands.
-mkdir "$tmp/bin" "$tmp/provision"
-sed -e "s|/etc/systemd/system|$tmp/units|g" \
-    -e "s|/usr/local/lib/pi-dock-wifi-names|$tmp/lib/names|g" \
-    -e "s|/run/pi-dock-wifi-names.pending|$tmp/pending|g" \
-    -e '/^export PATH=/d' -e '/^    \[\[ \$EUID == 0 /d' \
-    provision/wifi-names.sh > "$tmp/provision/wifi-names.sh"
-if grep -Eq '/(etc/systemd/system|usr/local/lib/|run/pi-dock)' "$tmp/provision/wifi-names.sh"; then exit 1; fi
+mkdir "$tmp/bin"
+if grep -Eq '/(etc/systemd/system|usr/local/lib/|run/pi-dock)' "$tmp/start_system.sh"; then exit 1; fi
 export BOOT_TEST_DIR="$tmp"
 export TMPDIR="$tmp"
 cat > "$tmp/bin/sudo" <<'STUB'
@@ -34,7 +31,7 @@ cat > "$tmp/bin/sudo" <<'STUB'
 set -eu
 cd "$BOOT_TEST_DIR"
 printf '%s\n' "$1" >> calls
-if [[ $1 == /bin/bash && $2 == "$PWD/provision/wifi-names.sh" && $3 == --install ]]; then
+if [[ $1 == /bin/bash && $2 == "$PWD/"*/wifi-names.sh && $2 != */../* && $3 == --install ]]; then
     exec "$@"
 fi
 for arg in "${@:2}"; do
@@ -212,7 +209,7 @@ for ENGINE in podman-restart docker; do
     bash "$tmp/start_system.sh"
     dropin="$tmp/units/$ENGINE.service.d/25-pdw-radio.conf"
     grep -Fxq "ExecStartPre=-/usr/bin/timeout 25s /bin/bash $tmp/lib/names --boot" "$dropin"
-    cmp "$tmp/provision/wifi-names.sh" "$tmp/lib/names"
+    (source "$tmp/start_system.sh"; wifi_names_script) | cmp - "$tmp/lib/names"
     [[ -f $tmp/pending ]]
     bash "$tmp/lib/names" --boot
     mv "$tmp/pending" "$tmp/marker-$ENGINE"
@@ -247,7 +244,8 @@ echo 'PASS automatic numbered setup, both engines, explicit selection and repeat
     CONTAINER_ENGINE=podman
     touch "$tmp/.env"
     echo 100 > "$tmp/shares"
-    source <(sed -n '/^ensure_network_cpu() (/ ,/^)/p' "$source_file")
+    sed -n '/^ensure_network_cpu() (/ ,/^)/p' "$source_file" > "$tmp/cpu.sh"
+    source "$tmp/cpu.sh"
     podman() {
         case "$1 $2" in
             "compose config") echo '{"services":{"pihole":{"cpu_shares":8192},"ttyd":{"cpu_shares":42}}}' ;;

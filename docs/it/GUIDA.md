@@ -126,7 +126,9 @@ bash start_system.sh --setup-podman "$USER"
 
 Il comando installa i pacchetti mancanti dai repository della distribuzione, abilita il socket e aggiunge l’utente indicato al gruppo `podman`. Questo gruppo controlla il motore rootful. Apri una nuova sessione per usare il socket con `podman --remote --url unix:///run/podman/podman.sock`.
 
-All’avvio, `podman-restart.service` avvia prima `pi-dock-wifi` se il container esiste e attende fino a 45 secondi l’indirizzo LAN di riferimento su `br0`. Se cambi rete, aggiorna anche l’indirizzo in `provision/setup-podman.sh`.
+La preparazione di Podman e la numerazione delle radio sono incluse in `start_system.sh`. Il comando conserva il motore installato e usa i repository di sistema senza imporre una versione. Se tutti i pacchetti sono presenti non contatta i repository.
+
+All’avvio, `podman-restart.service` avvia prima `pi-dock-wifi` se il container esiste e attende fino a 45 secondi l’indirizzo LAN di riferimento su `br0`. Se cambi rete, aggiorna anche l’indirizzo in `start_system.sh` (`setup_podman`).
 
 ### 6. Costruire e avviare
 
