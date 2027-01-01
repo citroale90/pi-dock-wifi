@@ -1,6 +1,6 @@
 [Guida](GUIDA.md) · [English](../en/WATCHDOG.md) · [Dashboard](DASHBOARD.md) · [Changelog](../../CHANGELOG.md)
 
-# Watchdog Wi-Fi 1.8.0
+# Watchdog Wi-Fi 1.8.1
 
 Il pannello **Watchdog Wi-Fi** mostra separatamente servizio radio e connettività locale. Un AP può rispondere `ENABLED` anche quando i client non riescono più a scambiare dati con il gateway. La decisione è locale al container e non dipende da Internet, dal DNS, dal modem o dalla VPN.
 
@@ -8,7 +8,7 @@ Il pannello **Watchdog Wi-Fi** mostra separatamente servizio radio e connettivit
 
 ## Prima configurazione
 
-Per avviare un nuovo impianto in **Solo monitoraggio**, esegui questi comandi nella radice dei sorgenti 1.8.0 prima di avviare Compose. La modalità predefinita senza file è `auto`. Se il file esiste, il comando lascia intatte le impostazioni. Per una migrazione usa la procedura di aggiornamento più avanti.
+Per avviare un nuovo impianto in **Solo monitoraggio**, esegui questi comandi nella radice dei sorgenti 1.8.1 prima di avviare Compose. La modalità predefinita senza file è `auto`. Se il file esiste, il comando lascia intatte le impostazioni. Per una migrazione usa la procedura di aggiornamento più avanti.
 
 ```bash
 sudo install -d -m 700 state/wifi
@@ -140,16 +140,20 @@ Una risposta in uscita dal kernel non dimostra l'avvenuta ricezione radio. L'hea
 
 ## Aggiornamento di una copia personalizzata
 
+**Dalla 1.8.0** confronta [le modifiche della 1.8.1](https://github.com/citroale90/pi-dock-wifi/compare/v1.8.0...v1.8.1) su una copia privata. Conserva l’immagine funzionante, `.env`, stato e configurazioni locali. Integra insieme Dockerfile, Compose, monitor WAN, controlli DNS, cartella Wi-Fi e file di avvio. Verifica le differenze di dnsmasq, hostapd e firewall prima di applicare singole modifiche. I due strumenti di migrazione sottostanti sono destinati a installazioni precedenti alla 1.8.0.
+
+Verifica `bash start_system.sh --check-wifi` e `docker compose config -q`. Durante la manutenzione ricompila l’immagine e ricrea solo i servizi interessati. Controlla entrambe le radio, DHCP e DNS. In caso di problemi ripristina la copia e l’immagine precedenti. Il kernel RT è facoltativo e si installa separatamente.
+
 **Dalla 1.7.0** usa [la preparazione selettiva in Bash](RISERVA.md). La riserva è facoltativa. Il percorso per le versioni precedenti descritto sotto aggiorna l’osservatore e il pannello, ma richiede l’integrazione separata dei blocchi Compose, avvio e healthcheck prima di poter usare la terza radio.
 
-La preparazione è offline e supporta le basi 1.0, 1.1, 1.3, 1.4.x, 1.5.0 e 1.6.0. Dalla 1.1 in poi conserva il bind esistente. Aggiorna i due blocchi di gestione del supervisore in `config/entrypoint.sh` lasciando intatte le altre personalizzazioni. Il file delle prenotazioni viene soltanto letto per verificarne l’impronta. Non sovrascrivere l’installazione con il contenuto completo dello ZIP. Per un nuovo impianto usare direttamente i sorgenti 1.8.0 e la [guida](GUIDA.md). Per una copia personalizzata applicare solo i file generati dallo strumento di aggiornamento. Lo strumento richiede Python 3.9 o superiore e si ferma se mancano i punti di integrazione. Non avvia processi di rete.
+La preparazione è offline e supporta le basi 1.0, 1.1, 1.3, 1.4.x, 1.5.0 e 1.6.0. Dalla 1.1 in poi conserva il bind esistente. Aggiorna i due blocchi di gestione del supervisore in `config/entrypoint.sh` lasciando intatte le altre personalizzazioni. Il file delle prenotazioni viene soltanto letto per verificarne l’impronta. Non sovrascrivere l’installazione con il contenuto completo dello ZIP. Per un nuovo impianto usare direttamente i sorgenti 1.8.1 e la [guida](GUIDA.md). Per una copia personalizzata applicare solo i file generati dallo strumento di aggiornamento. Lo strumento richiede Python 3.9 o superiore e si ferma se mancano i punti di integrazione. Non avvia processi di rete.
 
 ### Preparazione senza interruzioni
 
 Estrarre la release **fuori** dalla directory operativa. Eseguire i comandi seguenti su Linux dalla radice del progetto da aggiornare, con i diritti necessari per leggere i file, sostituendo il percorso della release. Usare una directory di staging nuova e controllare ogni esito prima di proseguire.
 
 ```bash
-release=/percorso/Pi-Dock-Wifi-1.8.0
+release=/percorso/Pi-Dock-Wifi-1.8.1
 stage="$PWD/../wifi-170-stage"
 umask 077
 python3 -B "$release/tools/prepare_wifi.py" "$PWD" "$stage"

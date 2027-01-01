@@ -1,6 +1,6 @@
 [← README](../../README.en.md) · [Setup](GUIDE.md) · [Watchdog](WATCHDOG.md) · [Italiano](../it/DASHBOARD.md)
 
-# Dashboard · Pi-Dock-Wifi 1.8.0
+# Dashboard · Pi-Dock-Wifi 1.8.1
 
 The screenshots use two simulated radios and seven example clients. Network addresses, names and measurements are synthetic. Open the images for a closer look.
 

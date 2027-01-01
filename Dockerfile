@@ -789,7 +789,7 @@ RUN git clone https://github.com/fastfetch-cli/fastfetch.git /opt/fastfetch && \
 # Traduzione / Translation: FASE 2: ambiente di produzione
 # ==============================================================================
 FROM docker.io/library/debian:trixie
-LABEL org.opencontainers.image.version="1.8.0"
+LABEL org.opencontainers.image.version="1.8.1"
 
 ENV container=docker
 

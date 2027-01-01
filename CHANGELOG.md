@@ -1,6 +1,9 @@
 # Pi-Dock-Wifi
 
-## In sviluppo / Unreleased
+## 1.8.1 · 2027-01-01
+
+- IT · Il pannello distingue l’attesa CPU dell’host da quella del container. `start_system.sh` riallinea i pesi di rete e Pi-hole al Compose quando cambiano, senza imporre limiti ai core. Sono disponibili i [sorgenti del kernel RT per Pi 5](hardware/kernel/README.md#italiano).
+- EN · The dashboard separates host and container CPU pressure. `start_system.sh` reconciles network and Pi-hole CPU shares when they differ from Compose, without setting a quota. [Pi 5 RT kernel source](hardware/kernel/README.md#english) is available.
 
 - IT · Il watchdog rilegge una volta gli inventari discordanti e distingue i client in autenticazione dalle anomalie. La demo simula entrambi i casi.
 - EN · The watchdog rechecks inconsistent station lists once and distinguishes clients awaiting authorisation from inventory faults. The demo simulates both cases.

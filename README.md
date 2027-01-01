@@ -11,7 +11,7 @@
 
 [**Demo interattiva**](https://citroale90.github.io/pi-dock-wifi/) · La demo si apre in inglese. Scegli **IT** accanto al tema per passare all’italiano. Dati e comandi sono simulati nel browser. Ricarica per azzerare le prove.
 
-**[Novità della 1.8.0](CHANGELOG.md)** · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) · [Wi-Fi di riserva](docs/it/RISERVA.md)
+**[Novità della 1.8.1](CHANGELOG.md)** · [Release 1.8.1](https://github.com/citroale90/pi-dock-wifi/releases/tag/v1.8.1) · [Guida alla dashboard](docs/it/DASHBOARD.md) · [Aggiornamento e ripristino](docs/it/WATCHDOG.md#aggiornamento-di-una-copia-personalizzata) · [Wi-Fi di riserva](docs/it/RISERVA.md)
 
 In **Risorse → Diagnostica di rete** puoi simulare il passaggio da `wlan0` e `wlan1` alla Broadcom `wlan3` e il rientro. Per vedere le opzioni di installazione senza modificare il sistema usa `bash start_system.sh --help`.
 

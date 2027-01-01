@@ -11,7 +11,7 @@
 
 [**Interactive demo**](https://citroale90.github.io/pi-dock-wifi/) · The demo starts in English. Switch to Italian next to the theme control. Data and actions are simulated in your browser. Reload to reset the simulation.
 
-**[What’s new in 1.8.0](CHANGELOG.md)** · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback) · [Standby Wi-Fi](docs/en/STANDBY.md)
+**[What’s new in 1.8.1](CHANGELOG.md)** · [Release 1.8.1](https://github.com/citroale90/pi-dock-wifi/releases/tag/v1.8.1) · [Dashboard guide](docs/en/DASHBOARD.md) · [Upgrade and rollback](docs/en/WATCHDOG.md#update-verification-and-rollback) · [Standby Wi-Fi](docs/en/STANDBY.md)
 
 Open **Resources → Network diagnostics** to simulate the switch from `wlan0` and `wlan1` to the onboard Broadcom `wlan3` and back. Run `bash start_system.sh --help` to see the setup options without making changes.
 
